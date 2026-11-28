@@ -13,6 +13,34 @@ workflow refuses a tag without one (`scripts/check-release.py`). A release is pu
 as the signed image `ghcr.io/xooxoxxo/pond:X.Y.Z` (README, "Releasing" and "Verifying an
 image").
 
+## 1.17.0
+
+Backwards compatible: `protocol` stays 5, and Hook clients that need `^1.5.0`
+keep working. One migration: schema 7 adds the Mac migration tables. No new
+dependency. Nothing changes until an operator arms a migration: legacy and native
+Ponds behave as in 1.16.0. While a migration is armed, `/version` also lists
+`macMigration`.
+
+- An upgraded Pond can adopt the owner's existing Mac (#12). Over SSH, the operator
+  selects the Mac's approved owner key and lists the other clients that still use
+  the shared credential: `python3 -m mailbox.admin admission arm OWNER_ID --clients
+  NAME...`, or `--mac-only`. The Mac then calls `POST /admission/migrate` with the
+  shared credential and that same approved key, and becomes an admin device under
+  its existing key ID. Legacy clients keep working while the migration is armed.
+- `admission ready NAME PRINCIPAL_ID` binds each listed client to the principal it
+  now uses, `admission migration-status` shows what is left, and `admission
+  finalize` ends the migration. Finalizing needs durable evidence that the Mac read,
+  answered and approved with its own key and that each listed client used its own
+  principal. After that the old shared bearer gets 401 at once and after a restart,
+  and boots stop loading, generating or mirroring the shared token.
+- Before adoption, `admission disarm OWNER_ID` undoes the selection so it can be
+  armed again. After adoption, `admission reselect OLD_ID NEW_ID` replaces a lost
+  Mac: the old key is retired on both routes and the new one must prove itself.
+  Existing asks and other principals stay. README: "Adopt the existing Mac on an
+  upgraded Pond".
+- The vector files stamped with the Pond's version (admission, history, progress,
+  strict-JSON, append, document and phone) name 1.17.0.
+
 ## 1.16.0
 
 Backwards compatible: `protocol` stays 5, and Hook clients that need `^1.5.0`
