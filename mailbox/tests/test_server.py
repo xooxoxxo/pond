@@ -359,7 +359,7 @@ def test_version_150_retains_140_compatibility():
     1.3.0 client: the version is 1.16.0, the protocol integer stays 5 and the schema
     is 6 (schema 5 added owner key dates; 1.4.0 itself needed no migration)."""
     from mailbox import PROTOCOL, VERSION, migrations
-    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.16.0", 5, 6)
+    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.16.0", 5, 7)
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.4.0\n", 1)[1].split("\n## ", 1)[0]
     for needle in ("Backwards compatible", "`protocol` stays 5", "8000", "text: too long", "note: too long",
@@ -3082,7 +3082,7 @@ def test_the_version_is_1_16_0_with_protocol_5_and_schema_6():
     the release notes. Protocol 5, one migration, no new dependency, no new name at the end of
     FEATURES: `admission` and `managedInstall` are sent only where they apply."""
     from mailbox import ADMISSION_FEATURE, FEATURES, PROTOCOL, VERSION, migrations
-    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.16.0", 5, 6)
+    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.16.0", 5, 7)
     assert FEATURES[-1] == "longAnswers" and ADMISSION_FEATURE == "admission"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.16.0\n", 1)[1].split("\n## ", 1)[0].split())

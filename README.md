@@ -30,6 +30,31 @@ Schema 6 keeps upgraded installations in legacy mode. Those installations still 
 Telegram credentials and retain their shared-token flow.
 An authenticated native connection advertises `admission` in `GET /version`.
 
+### Adopt the existing Mac on an upgraded Pond
+
+Rehearse on a restored copy first. Preserve a private rollback snapshot, including the old token and backup directory. On the actual Mac, open Owner Key in Settings and copy the approved ID for **This Mac**. Confirm which devices, agents and integrations use the shared credential. Clients sharing a bearer cannot be individually identified from that bearer.
+
+Run the following locally over SSH in the Pond container. Set `MAILBOX_PUBLIC_ORIGIN` to the HTTPS origin used by the Mac. Use distinct inventory names for every other required client.
+
+```sh
+python3 -m mailbox.admin admission arm OWNER_ID --clients phone agent integration
+python3 -m mailbox.admin admission migration-status
+```
+
+For a verified Mac-only installation, use `--mac-only` instead of the client list. In Mac Settings choose **Adopt this Mac key**. The Mac first verifies both credentials with the Pond, then reads its native identity and queue with the sealed Mac key alone. The original key and ID stay in place. Legacy clients can still work during this phase.
+
+Answer a rehearsal ask and approve a pending device or agent from the migrated Mac. Connect each inventory client with its own admitted key, exercise its normal asks route, and bind the observed principal ID to that inventory entry. Check the status and finalize over SSH when the inventory is complete.
+
+```sh
+python3 -m mailbox.admin admission ready NAME PRINCIPAL_ID
+python3 -m mailbox.admin admission migration-status
+python3 -m mailbox.admin admission finalize
+```
+
+Before adoption, use `admission disarm OWNER_ID` to correct the selection, origin or inventory and arm again. After adoption, if the selected Mac is lost, use the legacy approval flow to establish another working Mac if needed. Then run `admission reselect OLD_ID NEW_ID` over SSH. This retires the old key on both routes and requires the replacement to perform its own proof. Existing asks and other principals remain in place.
+
+Finalization rejects the old shared bearer immediately. Subsequent boots skip shared-token loading, generation and mirroring. Existing rollback files remain protected. Rehearse `admission invite --recovery` on a test copy before scheduling production cutover.
+
 ## Versions
 
 The Pond is versioned with semver (`mailbox/__init__.py` `VERSION`, notes in

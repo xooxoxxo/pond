@@ -549,6 +549,8 @@ class Service:
         extra = (("docs",) if self.docs_enabled() else ()) + (("askAbout",) if self.ask_about_enabled() else ())
         if self.admission.mode != "legacy":
             extra += (ADMISSION_FEATURE,)
+        if self.admission.mode == "migrating":
+            extra += ("macMigration",)
         return FEATURES + extra
 
     def _docs_gate(self, instructable: Optional[dict[str, Any]], docs: Any, held: set[str], *,
