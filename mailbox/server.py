@@ -220,7 +220,8 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         """Resolve native credentials once per request and deny unclassified routes."""
         self.principal = None
         service = self.server.service
-        if service.admission.mode == "legacy":
+        mode = service.admission.mode
+        if mode == "legacy" or (mode == "migrating" and self.check_auth()):
             return
         route = parts[1:]
         if method == "GET" and (route == ["health"] or route[:1] == ["i"]):
@@ -284,6 +285,13 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
 
     def admission_post(self, parts):
         a = self.server.service.admission
+        if parts == ["migrate"]:
+            if not self.check_auth():
+                return self.send_json({"error": "legacy transport required"}, 401)
+            body = self._json_body()
+            if body is not None:
+                self.send_json(a.adopt(body.get("id"), body.get("origin"), self._owner_secret()), 200)
+            return
         if parts not in (["claim"], ["invites"]) and not (
             len(parts) == 3 and (parts[0], parts[2]) in (("requests", "decision"), ("principals", "revoke"))
         ):
@@ -313,7 +321,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         if self.principal is not None:
             return True
         auth = self.headers.get("Authorization", "")
-        if not self.server.mailbox_token or not auth.startswith("Bearer "):
+        if not self.server.mailbox_token or not auth.startswith("Bearer ") or self.server.service.admission.mode == "native":
             return False
         return secrets.compare_digest(
             auth[7:].encode("latin-1", "replace"), self.server.mailbox_token.encode()
@@ -1226,6 +1234,11 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
 
     def send_json(self, data: dict[str, Any], status: int) -> None:
         """Send a JSON response."""
+        if 200 <= status < 300 and self.principal and self.server.service.admission.mode == "migrating":
+            path = urlparse(self.path).path.split("/")
+            if path[1:2] == ["asks"]:
+                self.server.service.admission.used(self.principal["id"], read=self.command == "GET",
+                    answer=self.command == "POST" and len(path) == 4 and path[3] in ("reply", "answers"))
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self._responded = True
         self.send_response(status)

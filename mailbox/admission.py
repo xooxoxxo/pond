@@ -59,6 +59,131 @@ class Admission:
         with self.store._lock:
             return self.db.execute("SELECT mode FROM admission_state WHERE singleton=1").fetchone()[0]
 
+    def arm(self, owner_id, origin, clients):
+        origin = https_origin(origin)
+        if (len(clients) != len(set(clients)) or any(not isinstance(name, str)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", name) for name in clients)):
+            raise AdmissionError(400, "provide distinct client inventory names")
+        with self.store.event_transaction():
+            existing = self.db.execute("SELECT owner_id,owner_hash FROM mac_migration").fetchone()
+            key = self.store.get_owner_key(owner_id)
+            if not key or key.status != "approved":
+                raise AdmissionError(409, "select the approved owner key ID reported by this Mac")
+            if existing:
+                names = {row[0] for row in self.db.execute("SELECT name FROM migration_clients")}
+                state = self.db.execute("SELECT mode,origin FROM admission_state").fetchone()
+                if (state == ("migrating", origin) and tuple(existing) == (owner_id, key.key_hash)
+                        and names == set(clients)):
+                    return
+                raise AdmissionError(409, "a different migration is already recorded")
+            if self.mode != "legacy":
+                raise AdmissionError(409, "only a legacy Pond may arm migration")
+            self.db.execute("INSERT INTO mac_migration(singleton,owner_id,owner_hash) VALUES(1,?,?)",
+                            (owner_id, key.key_hash))
+            self.db.executemany("INSERT INTO migration_clients(name) VALUES(?)", [(name,) for name in clients])
+            self.db.execute("UPDATE admission_state SET mode='migrating', origin=?", (origin,))
+
+    def disarm(self, expected):
+        """Correct the origin or inventory before a native principal has been adopted."""
+        with self.store.event_transaction():
+            if self.mode == "legacy":
+                return
+            if (self.mode != "migrating" or not self.db.execute(
+                    "SELECT 1 FROM mac_migration WHERE owner_id=?", (expected,)).fetchone()
+                    or self.db.execute("SELECT 1 FROM principals LIMIT 1").fetchone()):
+                raise AdmissionError(409, "cannot disarm after adoption or for another selection")
+            self.db.execute("DELETE FROM migration_clients")
+            self.db.execute("DELETE FROM mac_migration")
+            self.db.execute("UPDATE admission_state SET mode='legacy',origin=NULL")
+
+    def _retire_selected(self, pid, now):
+        self.db.execute("""UPDATE owner_keys SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%SZ',?,'unixepoch')
+            WHERE id=? AND status='approved' AND EXISTS
+            (SELECT 1 FROM mac_migration WHERE owner_id=owner_keys.id AND owner_hash=owner_keys.key_hash)""", (now, pid))
+
+    def reselect(self, expected, replacement):
+        """Local recovery after loss. Preserve inventory, asks and other native principals."""
+        with self.store.event_transaction():
+            selected = self.db.execute("SELECT owner_id FROM mac_migration").fetchone()
+            if self.mode != "migrating" or not selected or expected == replacement:
+                raise AdmissionError(409, "a different approved replacement Mac is required")
+            if selected[0] == replacement:
+                return
+            key = self.store.get_owner_key(replacement)
+            if selected[0] != expected or not key or key.status != "approved":
+                raise AdmissionError(409, "verify the current and replacement Mac IDs")
+            if self.db.execute("SELECT 1 FROM principals WHERE id=? OR key_hash=?", (replacement, key.key_hash)).fetchone():
+                raise AdmissionError(409, "select a distinct legacy owner credential")
+            now = int(time.time())
+            self._retire_selected(expected, now)
+            self.db.execute("UPDATE principals SET status='revoked' WHERE id=?", (expected,))
+            self.db.execute("UPDATE admission_invites SET consumed=? WHERE issuer=? AND consumed IS NULL", (now, expected))
+            self.db.execute("UPDATE mac_migration SET owner_id=?,owner_hash=?,did_read=0,did_answer=0,did_approve=0",
+                            (replacement, key.key_hash))
+
+    def adopt(self, owner_id, origin, secret):
+        with self.store.event_transaction():
+            if self.mode != "migrating":
+                raise AdmissionError(409, "migration is not armed")
+            if not isinstance(owner_id, str):
+                raise AdmissionError(400, "Mac owner ID required")
+            row = self.db.execute("""SELECT k.id,k.key_hash,k.label,unixepoch(k.created),unixepoch(k.last_used)
+                FROM mac_migration m JOIN owner_keys k ON k.id=m.owner_id AND k.key_hash=m.owner_hash
+                JOIN admission_state s ON s.origin=? WHERE k.id=? AND k.status='approved'""",
+                (https_origin(origin), owner_id)).fetchone()
+            if not row or not secret or not hmac.compare_digest(row[1], owner.key_hash(secret)):
+                raise AdmissionError(403, "the selected approved Mac key is required")
+            self.db.execute("""INSERT INTO principals(id,key_hash,label,kind,role,status,created,expires,last_used)
+                VALUES (?,?,?,'device','admin','approved',?,0,?) ON CONFLICT(id) DO NOTHING""", row)
+            result = self._authenticate(secret, int(time.time()), approving=True)
+            if result["id"] != owner_id or result["role"] != "admin":
+                raise AdmissionError(409, "principal identity conflict")
+            self.db.execute("UPDATE admission_state SET bootstrapped=1")
+            return result
+
+    def used(self, pid, *, read=False, answer=False):
+        with self.store.event_transaction():
+            if self.mode != "migrating":
+                return
+            self.db.execute("INSERT OR IGNORE INTO migration_use(principal_id) VALUES(?)", (pid,))
+            self.db.execute("""UPDATE mac_migration SET did_read=MAX(did_read,?), did_answer=MAX(did_answer,?)
+                               WHERE owner_id=?""", (int(read), int(answer), pid))
+
+    def ready(self, name, pid):
+        with self.store.event_transaction():
+            if self.mode != "migrating" or not self.db.execute("""SELECT 1 FROM principals p
+                JOIN migration_use u ON u.principal_id=p.id JOIN mac_migration m ON p.id!=m.owner_id
+                WHERE p.id=? AND p.status='approved'""", (pid,)).fetchone():
+                raise AdmissionError(409, "client must use its own approved credential first")
+            assigned = self.db.execute("SELECT name FROM migration_clients WHERE principal_id=?", (pid,)).fetchone()
+            if assigned and assigned[0] != name:
+                raise AdmissionError(409, "credential already assigned to another client")
+            if not self.db.execute("UPDATE migration_clients SET principal_id=? WHERE name=?", (pid,name)).rowcount:
+                raise AdmissionError(409, "client is not in the operator inventory")
+
+    def migration_status(self):
+        with self.store.event_transaction():
+            row = self.db.execute("SELECT owner_id,did_read,did_answer,did_approve FROM mac_migration").fetchone()
+            return {"mode": self.mode, "mac": row[0] if row else None,
+                    "read": bool(row and row[1]), "answered": bool(row and row[2]),
+                    "approved": bool(row and row[3]),
+                    "clients": dict(self.db.execute("SELECT name,principal_id FROM migration_clients ORDER BY name"))}
+
+    def finalize(self):
+        with self.store.event_transaction():
+            proof = self.db.execute("""SELECT m.did_read AND m.did_answer AND m.did_approve
+                FROM mac_migration m JOIN principals p ON p.id=m.owner_id AND p.key_hash=m.owner_hash
+                JOIN owner_keys k ON k.id=p.id AND k.key_hash=p.key_hash
+                WHERE p.status='approved' AND k.status='approved'""").fetchone()
+            if self.mode == "native" and self.db.execute("SELECT 1 FROM mac_migration").fetchone():
+                return
+            if self.mode != "migrating" or not proof or not proof[0]:
+                raise AdmissionError(409, "selected Mac must read, answer and approve with its own key")
+            if self.db.execute("""SELECT 1 FROM migration_clients c LEFT JOIN principals p
+                ON p.id=c.principal_id AND p.status='approved' WHERE p.id IS NULL LIMIT 1""").fetchone():
+                raise AdmissionError(409, "required client inventory is incomplete")
+            self.db.execute("UPDATE admission_state SET mode='native'")
+
     def _mint(self, purpose, kind, origin, issuer, now, replace_id=None):
         token = secrets.token_urlsafe(32)
         expires = now + INVITE_SECONDS
@@ -168,6 +293,10 @@ class Admission:
         if not row or not hmac.compare_digest(row[-2], digest):
             raise AdmissionError(401, "unauthorized")
         principal = dict(zip(KEYS, row))
+        if self.mode == "migrating" and self.db.execute("""SELECT 1 FROM mac_migration m
+            LEFT JOIN owner_keys k ON k.id=m.owner_id AND k.key_hash=m.owner_hash AND k.status='approved'
+            WHERE m.owner_id=? AND k.id IS NULL""", (principal["id"],)).fetchone():
+            raise AdmissionError(401, "owner credential is no longer approved")
         if allow_pending and principal["status"] == "recovering" and now < row[-1]:
             # The first successful /me proves the replacement holds the secret.
             # Exchange the operator-selected slot and activate the replacement
@@ -234,6 +363,8 @@ class Admission:
                 self._device_slot()
             state = "approved" if decision == "approve" else "rejected"
             self.db.execute("UPDATE principals SET status=?, approved_by=? WHERE id=?", (state, actor["id"], pid))
+            if decision == "approve" and self.mode == "migrating":
+                self.db.execute("UPDATE mac_migration SET did_approve=1 WHERE owner_id=?", (actor["id"],))
             return {"id": pid, "status": state}
 
     def principals(self, bearer, now=None):
@@ -265,6 +396,8 @@ class Admission:
                     AND status='approved' AND last_used IS NOT NULL LIMIT 1""", (pid,)).fetchone()
                 if not other:
                     raise AdmissionError(409, "another approving device must verify its key first")
+            if self.mode == "migrating":
+                self._retire_selected(pid, now)
             self.db.execute("UPDATE principals SET status='revoked', revoked_by=? WHERE id=?", (actor["id"], pid))
             self.db.execute("UPDATE admission_invites SET consumed=? WHERE issuer=? AND consumed IS NULL", (now, pid))
             return {"id": pid, "status": "revoked"}

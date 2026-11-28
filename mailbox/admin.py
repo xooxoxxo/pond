@@ -48,8 +48,16 @@ USAGE = ("usage: python3 -m mailbox.admin corrections on|off|status\n"
 
 def admission_command(args):
     replacing = len(args) == 4 and args[:3] == ["invite", "--recovery", "--replace"]
-    if not replacing and args not in (["devices"], ["invite", "--first"], ["invite", "--recovery"]):
-        print("usage: admission devices | invite --first | invite --recovery [--replace ID]", file=sys.stderr)
+    arming = len(args) >= 3 and args[0] == "arm" and (
+        args[2:] == ["--mac-only"] or (args[2] == "--clients" and len(args) > 3))
+    disarm = len(args) == 2 and args[0] == "disarm"
+    reselect = len(args) == 3 and args[0] == "reselect"
+    ready = len(args) == 3 and args[0] == "ready"
+    if not (arming or ready or disarm or reselect or replacing or args in (["devices"], ["invite", "--first"],
+            ["invite", "--recovery"], ["migration-status"], ["finalize"])):
+        print("usage: admission devices | invite --first | invite --recovery [--replace ID] | "
+              "arm OWNER_ID (--clients NAME... | --mac-only) | ready NAME PRINCIPAL_ID | disarm OWNER_ID | reselect OLD_ID NEW_ID | migration-status | finalize",
+              file=sys.stderr)
         return 2
     store = Store(Path(os.environ.get("MAILBOX_DATA_DIR", "/data")) / "mailbox.db")
     old_mask = os.umask(0o077)
@@ -58,7 +66,19 @@ def admission_command(args):
             maintenance.bound_identity(store.db_path.parent, installation)
         store.open()
         admission = Admission(store)
-        if args == ["devices"]:
+        if arming:
+            admission.arm(args[1], os.environ.get("MAILBOX_PUBLIC_ORIGIN"), args[3:])
+        elif disarm:
+            admission.disarm(args[1])
+        elif reselect:
+            admission.reselect(args[1], args[2])
+        elif ready:
+            admission.ready(args[1], args[2])
+        elif args == ["migration-status"]:
+            print(json.dumps(admission.migration_status()))
+        elif args == ["finalize"]:
+            admission.finalize()
+        elif args == ["devices"]:
             print(json.dumps(admission.operator_devices()))
         else:
             grant = admission.operator_invite(args[1][2:], os.environ.get("MAILBOX_PUBLIC_ORIGIN"),

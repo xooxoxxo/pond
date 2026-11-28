@@ -72,7 +72,7 @@ def test_a_pond_1_0_0_database_migrates(old_db):
     path, ids = old_db
     store = _open(path)
     try:
-        assert store.conn.execute("PRAGMA user_version").fetchone()[0] == migrations.SCHEMA_VERSION == 6
+        assert store.conn.execute("PRAGMA user_version").fetchone()[0] == migrations.SCHEMA_VERSION == 7
         rows = store.conn.execute("SELECT item_id, rev, hash, prev, at, reason, body FROM revisions").fetchall()
         assert {r[0] for r in rows} == {ids["open"], ids["closed"]}
         for item_id, rev, digest, prev, at, reason, body in rows:
