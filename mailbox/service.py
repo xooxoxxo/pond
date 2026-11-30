@@ -16,6 +16,7 @@ from mailbox import FEATURES, ask_about, capture, household, owner
 from mailbox import docs as documents             # `docs` is the request member here
 from mailbox import requirements as req         # `requirements` is wire_item's flag
 from mailbox import ADMISSION_FEATURE
+from mailbox.board_store import Board
 from mailbox.admission import Admission
 from mailbox.answers import current as current_answers
 from mailbox.answers import questions, validate_answers
@@ -253,6 +254,7 @@ class Service:
         self.telegram_mode = telegram_mode
         self.store = store
         self.admission = Admission(store)
+        self.board = Board(store)
         self.brief_asks = brief_asks
         # Household mode (MAILBOX_MEMBERS): Telegram id -> name. None is the asks instance, unchanged.
         self.members = members
@@ -548,7 +550,7 @@ class Service:
         while the Pond has an Anthropic API key (1.14.0)."""
         extra = (("docs",) if self.docs_enabled() else ()) + (("askAbout",) if self.ask_about_enabled() else ())
         if self.admission.mode != "legacy":
-            extra += (ADMISSION_FEATURE,)
+            extra += (ADMISSION_FEATURE, "board")
         if self.admission.mode == "migrating":
             extra += ("macMigration",)
         return FEATURES + extra

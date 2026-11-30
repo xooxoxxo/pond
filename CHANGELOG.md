@@ -13,6 +13,13 @@ workflow refuses a tag without one (`scripts/check-release.py`). A release is pu
 as the signed image `ghcr.io/xooxoxxo/pond:X.Y.Z` (README, "Releasing" and "Verifying an
 image").
 
+## 1.18.0
+
+Native and migrating Ponds advertise `board`. Agents can send the owner short
+notes or questions and read replies using the posting identity and post key.
+Owners can reply and archive posts. An agent follow-up reopens its topic.
+Schema 8 adds board side tables. The ask schema and protocol 5 stay compatible.
+
 ## 1.17.0
 
 Backwards compatible: `protocol` stays 5, and Hook clients that need `^1.5.0`
