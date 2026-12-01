@@ -19,7 +19,7 @@ env:
   # canonical vectors; mailbox/tests/ must match it byte for byte. Change this pin
   # together with Hook's POND_REF (see Hook's conformance/README.md).
   HOOK_REPOSITORY: xooxoxxo/hook
-  HOOK_REF: 33ce5d6905c1477fc4d44c6e666b739817faf972
+  HOOK_REF: 40b40555249686a8a66b3cdf71a30e784f815924
   HOOK_CONFORMANCE_DIR: ${{ github.workspace }}/hook-pin/conformance
   HOOK_CONFORMANCE_REQUIRED: "1"
 

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
+from mailbox import board_http
 from mailbox import PROTOCOL, VERSION, owner
 from mailbox import link_page, maintenance
 from mailbox.admission import AdmissionError
@@ -120,6 +121,8 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             return self.do_version(local_probe=True)
         if self.server.fenced and parts == ["", "version"]:
             return self.send_json({"error": "maintenance"}, 503)
+        if parts[:2] == ["", "posts"]:
+            return board_http.dispatch(self, parts[2:])
         self._authorize_path(self.command, parts)
 
         if parts[:2] == ["", "admission"]:
@@ -168,6 +171,8 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         if self.server.fenced:
             return self.send_json({"error": "maintenance"}, 503)
         parts = urlparse(self.path).path.split("/")
+        if parts[:2] == ["", "posts"]:
+            return board_http.dispatch(self, parts[2:])
         self._authorize_path(self.command, parts)
 
         if parts[:2] == ["", "admission"]:
@@ -1470,6 +1475,7 @@ class MailboxServer:
         nightly after the backup, and once at start. A failure is logged, never raised."""
         try:
             self.service.sweep_docs()
+            self.service.board.sweep()
         except Exception as exc:
             logger.error("[mailbox] document sweep failed: %s: %s", type(exc).__name__, exc)
 

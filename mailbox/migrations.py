@@ -19,12 +19,12 @@ import json
 import logging
 import sqlite3
 
-from mailbox import migration_006_admission, migration_007_mac_bridge
+from mailbox import migration_006_admission, migration_007_mac_bridge, migration_008_board
 from mailbox.revisions import assign_ids, canonical, revision_hash
 
 logger = logging.getLogger("mailbox")
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 _DDL_1 = (
     """CREATE TABLE IF NOT EXISTS revisions (item_id TEXT NOT NULL REFERENCES items(id), rev INTEGER NOT NULL,
@@ -94,7 +94,7 @@ _DDL_5 = (
 
 # (version, its DDL), in order: a database at user_version N runs every step above N.
 _STEPS = ((1, _DDL_1), (2, _DDL_2), (3, _DDL_3), (4, _DDL_4), (5, _DDL_5), (6, migration_006_admission.DDL),
-          (7, migration_007_mac_bridge.DDL))
+          (7, migration_007_mac_bridge.DDL), (8, migration_008_board.DDL))
 
 
 def migrate(conn: sqlite3.Connection, *, fresh: bool = False) -> None:

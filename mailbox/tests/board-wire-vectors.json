@@ -1,0 +1,206 @@
+{
+  "pond": "1.18.0",
+  "cases": [
+    {
+      "name": "create",
+      "method": "POST",
+      "path": "/posts",
+      "credential": "agent-a",
+      "status": 200,
+      "body": {
+        "project": "Demo",
+        "text": "Ready?",
+        "reply": {
+          "kind": "yesno"
+        },
+        "from": {
+          "agent": "codex",
+          "machine": "example",
+          "session": "fixture"
+        },
+        "editKeyHash": "2d2bafbe0c3b53e0d2b7649b2bb905c47f3d009491ad543732d3e693a9235888",
+        "operationId": "create-1"
+      }
+    },
+    {
+      "name": "lost create response",
+      "method": "POST",
+      "path": "/posts",
+      "credential": "agent-a",
+      "status": 200,
+      "body": {
+        "project": "Demo",
+        "text": "Ready?",
+        "reply": {
+          "kind": "yesno"
+        },
+        "from": {
+          "agent": "codex",
+          "machine": "example",
+          "session": "fixture"
+        },
+        "editKeyHash": "2d2bafbe0c3b53e0d2b7649b2bb905c47f3d009491ad543732d3e693a9235888",
+        "operationId": "create-1"
+      }
+    },
+    {
+      "name": "linked ask unavailable",
+      "method": "POST",
+      "path": "/posts",
+      "credential": "agent-a",
+      "status": 404,
+      "body": {
+        "project": "Demo",
+        "text": "Ready?",
+        "reply": {
+          "kind": "yesno"
+        },
+        "from": {
+          "agent": "codex",
+          "machine": "example",
+          "session": "fixture"
+        },
+        "editKeyHash": "2d2bafbe0c3b53e0d2b7649b2bb905c47f3d009491ad543732d3e693a9235888",
+        "operationId": "linked",
+        "ask": "fixture-missing"
+      }
+    },
+    {
+      "name": "owner answers",
+      "method": "POST",
+      "path": "/posts/{post}/reply",
+      "credential": "desktop",
+      "status": 200,
+      "body": {
+        "revision": 1,
+        "operationId": "answer-1",
+        "answer": {
+          "picked": [
+            "Yes"
+          ]
+        }
+      },
+      "required": {
+        "state": "archived",
+        "revision": 2
+      }
+    },
+    {
+      "name": "owner retries",
+      "method": "POST",
+      "path": "/posts/{post}/reply",
+      "credential": "desktop",
+      "status": 200,
+      "body": {
+        "revision": 1,
+        "operationId": "answer-1",
+        "answer": {
+          "picked": [
+            "Yes"
+          ]
+        }
+      },
+      "required": {
+        "state": "archived",
+        "revision": 2
+      }
+    },
+    {
+      "name": "stale answer",
+      "method": "POST",
+      "path": "/posts/{post}/reply",
+      "credential": "desktop",
+      "status": 409,
+      "body": {
+        "revision": 1,
+        "operationId": "answer-2",
+        "answer": {
+          "picked": [
+            "Yes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "poster polls",
+      "method": "POST",
+      "path": "/posts/poll",
+      "credential": "agent-a",
+      "status": 200,
+      "body": {
+        "posts": [
+          {
+            "id": "{post}",
+            "editKey": "fixture-edit-key",
+            "after": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "other poster",
+      "method": "POST",
+      "path": "/posts/poll",
+      "credential": "agent-b",
+      "status": 404,
+      "body": {
+        "posts": [
+          {
+            "id": "{post}",
+            "editKey": "fixture-edit-key",
+            "after": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "owner role required",
+      "method": "POST",
+      "path": "/posts/{post}/reply",
+      "credential": "agent-a",
+      "status": 403,
+      "body": {
+        "revision": 1,
+        "operationId": "answer-1",
+        "answer": {
+          "picked": [
+            "Yes"
+          ]
+        }
+      }
+    },
+    {
+      "name": "agent follows up",
+      "method": "POST",
+      "path": "/posts/{post}/messages",
+      "credential": "agent-a",
+      "status": 200,
+      "body": {
+        "editKey": "fixture-edit-key",
+        "operationId": "follow",
+        "text": "One more"
+      },
+      "required": {
+        "state": "open",
+        "revision": 3
+      }
+    },
+    {
+      "name": "agent closes",
+      "method": "POST",
+      "path": "/posts/{post}/messages",
+      "credential": "agent-a",
+      "status": 200,
+      "body": {
+        "editKey": "fixture-edit-key",
+        "operationId": "close",
+        "text": "All set",
+        "close": true
+      },
+      "required": {
+        "state": "archived",
+        "revision": 4
+      }
+    }
+  ]
+}
