@@ -20,6 +20,10 @@ notes or questions and read replies using the posting identity and post key.
 Owners can reply and archive posts. An agent follow-up reopens its topic.
 Schema 8 adds board side tables. The ask schema and protocol 5 stay compatible.
 
+The repository now publishes `mailbox/compose.private.json` and
+`mailbox/serve.private.json`, the Tailscale sidecar fragment that `hook pond private on`
+merges into a managed Pond. The Pond image is unchanged.
+
 ## 1.17.0
 
 Backwards compatible: `protocol` stays 5, and Hook clients that need `^1.5.0`
