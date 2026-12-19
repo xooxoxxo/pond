@@ -3230,6 +3230,7 @@ class TestTailnetProxyTrust:
         gen = _running(tmp_path, native=native)
         srv, base_url, _ = next(gen)
         try:
+            _fake_peer(srv)
             req = urllib.request.Request(
                 base_url + "/version",
                 headers={"Tailscale-User-Login": "owner@example.com", "Tailscale-User-Name": "Owner"},
@@ -3248,6 +3249,7 @@ class TestTailnetProxyTrust:
         maintenance.initialize(tmp_path / "data")
         gen = _running(tmp_path, native=True)
         srv, base_url, _ = next(gen)
+        ticket = None
         try:
             # Control: a ticket from real loopback is accepted and consumed.
             control = maintenance.status_ticket()
@@ -3260,6 +3262,8 @@ class TestTailnetProxyTrust:
             assert call(base_url, "/version", token=ticket)[0] == 401
             assert maintenance.ticket_path(ticket).exists()
         finally:
+            if ticket is not None:
+                maintenance.ticket_path(ticket).unlink(missing_ok=True)
             gen.close()
 
     def test_claim_limit_keys_on_proxy_address(self, server):
@@ -3271,4 +3275,9 @@ class TestTailnetProxyTrust:
             # The limiter runs before the body is read, so the body is junk.
             call(base_url, "/admission/claim", method="POST", raw=b"{}")
         assert list(srv.http_server.claim_windows) == [PROXY_PEER]
+        assert srv.http_server.claim_windows[PROXY_PEER][1] == 2
+        # Control: a different peer gets its own bucket, so the limiter is per peer.
+        _fake_peer(srv, "172.18.0.4")
+        call(base_url, "/admission/claim", method="POST", raw=b"{}")
+        assert srv.http_server.claim_windows["172.18.0.4"][1] == 1
         assert srv.http_server.claim_windows[PROXY_PEER][1] == 2
