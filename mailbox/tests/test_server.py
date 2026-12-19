@@ -3200,3 +3200,75 @@ def test_telegram_mode_config_and_server_wiring(tmp_path):
     finally:
         srv.http_server.server_close()
         srv.store.close()
+
+
+# --- tailnet proxy trust -----------------------------------------------
+#
+# A managed Pond can run a Tailscale sidecar on the compose network. Tailscale
+# Serve proxies tailnet HTTPS to the Pond, so tailnet requests arrive from the
+# sidecar's address on that network, never from loopback. These tests pin that
+# such traffic gets no special trust.
+
+PROXY_PEER = "172.18.0.3"
+
+
+def _fake_peer(srv, address=PROXY_PEER):
+    """Make the real handler see `address` as the TCP peer of every request.
+    Only the accepted peer address changes; the socket and request path are real."""
+    real = srv.http_server.get_request
+
+    def get_request():
+        sock, (_, port) = real()
+        return sock, (address, port)
+
+    srv.http_server.get_request = get_request
+
+
+class TestTailnetProxyTrust:
+    @pytest.mark.parametrize("native", [False, True], ids=["legacy", "native"])
+    def test_tailscale_identity_headers_grant_nothing(self, tmp_path, native):
+        gen = _running(tmp_path, native=native)
+        srv, base_url, _ = next(gen)
+        try:
+            req = urllib.request.Request(
+                base_url + "/version",
+                headers={"Tailscale-User-Login": "owner@example.com", "Tailscale-User-Name": "Owner"},
+            )
+            with pytest.raises(urllib.error.HTTPError) as err:
+                urllib.request.urlopen(req, timeout=10)
+            assert err.value.code == 401
+        finally:
+            gen.close()
+
+    def test_maintenance_ticket_refused_from_non_loopback(self, tmp_path, monkeypatch):
+        from mailbox import maintenance
+        monkeypatch.setenv("POND_INSTALL_ID", "a" * 32)
+        monkeypatch.setenv("MAILBOX_DATA_DIR", str(tmp_path / "data"))
+        (tmp_path / "data").mkdir()
+        maintenance.initialize(tmp_path / "data")
+        gen = _running(tmp_path, native=True)
+        srv, base_url, _ = next(gen)
+        try:
+            # Control: a ticket from real loopback is accepted and consumed.
+            control = maintenance.status_ticket()
+            assert call(base_url, "/version", token=control)[0] == 200
+            assert not maintenance.ticket_path(control).exists()
+            # The same kind of ticket from the proxy address falls through to
+            # normal auth, and is not consumed.
+            ticket = maintenance.status_ticket()
+            _fake_peer(srv)
+            assert call(base_url, "/version", token=ticket)[0] == 401
+            assert maintenance.ticket_path(ticket).exists()
+        finally:
+            gen.close()
+
+    def test_claim_limit_keys_on_proxy_address(self, server):
+        """Today every tailnet client shares the sidecar's address, so they
+        share one claim bucket. Pinned, not endorsed."""
+        srv, base_url, _ = server
+        _fake_peer(srv)
+        for _ in range(2):
+            # The limiter runs before the body is read, so the body is junk.
+            call(base_url, "/admission/claim", method="POST", raw=b"{}")
+        assert list(srv.http_server.claim_windows) == [PROXY_PEER]
+        assert srv.http_server.claim_windows[PROXY_PEER][1] == 2
