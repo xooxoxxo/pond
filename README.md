@@ -358,7 +358,9 @@ What the owner does once, in the Tailscale admin console:
 4. Enroll the Pond: sign in through the browser during setup, or use a one-use,
    pre-approved auth key tagged `tag:pond`. If you sign in without the tag, turn
    off key expiry for the Pond.
-5. If device approval is on, approve the Pond once, and each Hook that signs in.
+5. If device approval is on, approve the Pond once.
+6. Each phone or Mac that should reach the private address runs the Tailscale app,
+   signed in to this tailnet. If device approval is on, approve it too.
 
 ## Hook (formerly Relay)
 
