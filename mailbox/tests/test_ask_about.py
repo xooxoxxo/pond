@@ -427,18 +427,17 @@ def test_twenty_questions_per_ask(keyed):
     assert _ask(base_url, token, other)[0] == 200
 
 
-def _seed_questions(srv, n: int, at: str):
-    """n stored questions on a throwaway ask, stamped `at` (fast: no HTTP)."""
-    item_id = next(i.id for i in srv.service.list_open())
+def _seed_questions(srv, item_id: str, n: int, at: str):
+    """n stored questions on the ask item_id, stamped `at` (fast: no HTTP)."""
     for _ in range(n):
         srv.service.store.append_pair(item_id, (KIND_QUESTION, "owner", "q"), (KIND_ANSWER, "hook", "a"), at=at)
 
 
 def test_two_hundred_questions_per_pond_per_utc_day(keyed):
     srv, base_url, token = keyed
-    _post(base_url, token, {**ASK, "title": "Seed"})
-    _seed_questions(srv, MAX_PER_DAY - 1, T0.isoformat(timespec="seconds"))
-    _seed_questions(srv, 5, (T0 - timedelta(days=1)).isoformat(timespec="seconds"))   # yesterday: not counted
+    seed = _post(base_url, token, {**ASK, "title": "Seed"})
+    _seed_questions(srv, seed, MAX_PER_DAY - 1, T0.isoformat(timespec="seconds"))
+    _seed_questions(srv, seed, 5, (T0 - timedelta(days=1)).isoformat(timespec="seconds"))   # yesterday: not counted
     item_id = _post(base_url, token)
     assert _ask(base_url, token, item_id)[0] == 200
     status, data = _ask(base_url, token, item_id)
@@ -450,9 +449,8 @@ def test_two_hundred_questions_per_pond_per_utc_day(keyed):
 
 def test_the_per_ask_limit_is_checked_before_the_daily_one(keyed):
     srv, base_url, token = keyed
-    _post(base_url, token, {**ASK, "title": "Seed"})
-    _seed_questions(srv, MAX_PER_DAY, T0.isoformat(timespec="seconds"))
-    item_id = next(i.id for i in srv.service.list_open())
+    item_id = _post(base_url, token, {**ASK, "title": "Seed"})
+    _seed_questions(srv, item_id, MAX_PER_DAY, T0.isoformat(timespec="seconds"))
     assert _ask(base_url, token, item_id)[1]["error"] == "too many questions"
 
 

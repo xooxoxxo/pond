@@ -310,6 +310,58 @@ keeping the last 30 days. `backups/` is 700, owned by the deploying user —
 it. Legacy installations mirror the shared credential to
 `backups/mailbox-token`.
 
+## Private connection on a tailnet
+
+A Pond that Hook installs can also answer on a private HTTPS address inside the
+owner's Tailscale tailnet, such as `https://pond.tailnet-name.ts.net`. Two files
+in `mailbox/` make this possible:
+
+- `compose.private.json` adds a `tailscale/tailscale` container next to the Pond.
+  It runs in userspace mode, so it needs no `/dev/net/tun` and no extra
+  capabilities. It publishes no ports.
+- `serve.private.json` is the Tailscale Serve config. It sends HTTPS on port 443
+  to `http://mailbox:8790`. Funnel stays off, so the private address is not reachable from the
+  public internet. The Pond's existing public address is unchanged.
+
+`hook pond private on` merges the fragment into the managed compose file and
+fills the placeholders (`TAILSCALE_IMAGE`, `NAME`, `INSTALLATION`, `EXTRA_ARGS`).
+A Pond you run by hand from `compose.yaml` doesn't use it.
+
+How it fits together:
+
+- The two containers share the compose project's network. They never share a
+  network namespace (`network_mode: service:tailscale`). In a shared namespace,
+  Serve's requests would reach the Pond from `127.0.0.1`, and the Pond trusts
+  loopback for local-only actions. Tailnet traffic must not look local.
+- The Pond keeps its `127.0.0.1:8790` host port, so existing host proxies work as before.
+- Every tailnet client reaches the Pond from the Tailscale container, so claim
+  rate limiting uses one bucket for all of them. That is fine for a household Pond.
+- The Pond never reads `Tailscale-User-*` headers. Being in the tailnet grants
+  nothing. Hook's own device admission (invite, claim, six digits, approval) still
+  applies to every device.
+- Certificate names go into public Certificate Transparency logs. Pick a neutral
+  node name such as `pond`, not a person's name.
+
+What the owner does once, in the Tailscale admin console:
+
+1. Have a Tailscale account and tailnet. An existing one is fine.
+2. Under DNS, turn on MagicDNS, then HTTPS Certificates. You can rename the
+   tailnet to a random name first.
+3. Under Access controls, add the tag and let tailnet members reach it on 443:
+
+   ```json
+   "tagOwners": {"tag:pond": ["autogroup:admin"]},
+   "grants": [{"src": ["autogroup:member"], "dst": ["tag:pond"], "ip": ["tcp:443"]}]
+   ```
+
+   Give the tag no Funnel attribute. With the default allow-all policy, only the tag is needed.
+4. Enroll the Pond: sign in through the browser during setup, or use a one-use,
+   pre-approved auth key tagged `tag:pond`. If you sign in without the tag, turn
+   off key expiry for the Pond.
+5. If device approval is on, approve the Pond once.
+6. Each phone or Mac that should reach the private address runs the Tailscale app,
+   signed in to this tailnet. If device approval is on, approve it too.
+
 ## Hook (formerly Relay)
 
 Set `MAILBOX_RELAY_OPEN_BASE` in `.env` to the public Pond link base, for example
