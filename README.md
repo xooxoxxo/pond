@@ -320,12 +320,12 @@ in `mailbox/` make this possible:
   It runs in userspace mode, so it needs no `/dev/net/tun` and no extra
   capabilities. It publishes no ports.
 - `serve.private.json` is the Tailscale Serve config. It sends HTTPS on port 443
-  to `http://mailbox:8790`. Funnel stays off, so nothing is reachable from the
-  public internet.
+  to `http://mailbox:8790`. Funnel stays off, so the private address is not reachable from the
+  public internet. The Pond's existing public address is unchanged.
 
 `hook pond private on` merges the fragment into the managed compose file and
 fills the placeholders (`TAILSCALE_IMAGE`, `NAME`, `INSTALLATION`, `EXTRA_ARGS`).
-Files you run by hand don't use it.
+A Pond you run by hand from `compose.yaml` doesn't use it.
 
 How it fits together:
 
