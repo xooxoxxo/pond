@@ -473,9 +473,11 @@ def _touch(conn: sqlite3.Connection, project_id: str, now: str) -> None:
 
 
 def _log(conn: sqlite3.Connection, kind: str, project_id: str, *, other_id: Optional[str] = None,
-         old: Optional[str] = None, new: Optional[str] = None, device: Optional[str], now: str) -> None:
-    conn.execute("INSERT INTO project_log (kind, project_id, other_id, old, new, at, device) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                 (kind, project_id, other_id, old, new, now, device))
+         item_id: Optional[str] = None, old: Optional[str] = None, new: Optional[str] = None,
+         device: Optional[str], now: str) -> None:
+    conn.execute(
+        "INSERT INTO project_log (kind, project_id, other_id, item_id, old, new, at, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (kind, project_id, other_id, item_id, old, new, now, device))
 
 
 def rename(conn: sqlite3.Connection, project_id: str, revision: int, name: str, device: Optional[str],
@@ -646,3 +648,57 @@ def unmerge(conn: sqlite3.Connection, project_id: str, revision: int, device: Op
     bump(conn)
     _log(conn, "unmerge", project_id, other_id=kept_id,
          old=kept_name if restored is not None else None, new=restored, device=device, now=now)
+
+
+# --- moving an open ask ---
+
+
+def move_request(body: Mapping) -> tuple[str, str]:
+    """POST /asks/{id}/move's body, exactly {"from", "to"}, as (from, to). 400
+    invalid request otherwise."""
+    details = []
+    if set(body) != {"from", "to"}:
+        details.append('body: exactly "from" and "to"')
+    for member in ("from", "to"):
+        if not (isinstance(body.get(member), str) and body[member]):
+            details.append(f"{member}: must be a project id")
+    if details:
+        raise _invalid(*details)
+    return body["from"], body["to"]
+
+
+def move(conn: sqlite3.Connection, item_id: str, from_id: str, to_id: str, device: Optional[str],
+         now: str) -> Optional[str]:
+    """Move an open ask from the project it is in now (`from_id`, its root) to the
+    root `to_id`. Returns the `moved` event's text (`to`'s name) for the caller to
+    append, or None when the ask is already in `to` (nothing is written). When
+    `to` is where the ask's posted name puts it anyway, its moved row goes; else it
+    is set. Only `ask_project`, the log and the revision change here: the caller
+    appends the event and stamps the item. Runs inside the caller's transaction.
+
+    404 unknown ask or `to`; 409 ask is closed; 409 project changed when `to` is
+    merged or the ask is no longer in `from_id` (the caller adds the item)."""
+    item = conn.execute("SELECT status, project_id FROM items WHERE id = ?", (item_id,)).fetchone()
+    target = _row(conn, to_id)
+    if item is None or target is None:
+        raise _not_found()
+    status, posted = item
+    if status != "open":
+        raise ProjectError(409, {"error": "ask is closed"})
+    if target[1] is not None:
+        raise _changed(conn)
+    idx = index(conn)
+    current = idx.project_id(posted, item_id)
+    if current == to_id:
+        return None
+    if current != from_id:
+        raise _changed(conn)
+    natural = idx._home(posted, None)
+    if natural is not None and idx._root(natural) == to_id:
+        conn.execute("DELETE FROM ask_project WHERE item_id = ?", (item_id,))
+    else:
+        conn.execute("""INSERT INTO ask_project (item_id, project_id) VALUES (?, ?)
+                        ON CONFLICT(item_id) DO UPDATE SET project_id = excluded.project_id""", (item_id, to_id))
+    bump(conn)
+    _log(conn, "move", to_id, item_id=item_id, old=from_id, new=to_id, device=device, now=now)
+    return target[0]

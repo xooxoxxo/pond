@@ -2144,6 +2144,20 @@ class Service:
             projects.unmerge(conn, project_id, revision, device, self._stamp())
             return projects.listing(conn)
 
+    def move_ask(self, item_id: str, from_id: str, to_id: str, device: Optional[str], auth: Optional[str]) -> Item:
+        """POST /asks/{id}/move in one transaction: the moved row, a `moved` event by
+        the owner (its text `to`'s name; never an answer, so it wakes no one and
+        clears no wait), the item's `updated`, the log and the revision. Already in
+        `to`: nothing is written. No Telegram message is sent or edited. → the item.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            now = self._stamp()
+            text = projects.move(conn, item_id, from_id, to_id, device, now)
+            if text is not None:
+                self.store.append_event(item_id, "moved", "owner", text, auth=auth)
+                self.store.touch(item_id, now)
+        return self.store.get_item(item_id)
+
     def owner_for(self, secret: Optional[str]) -> Optional[OwnerKey]:
         """The approved key this secret belongs to, else None."""
         if not secret:

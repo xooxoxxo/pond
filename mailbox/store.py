@@ -352,6 +352,16 @@ class Store:
             cols = [d[0] for d in cursor.description]
             return Item(**{cols[i]: row[i] for i in range(len(cols))})
 
+    def touch(self, item_id: str, at: Optional[str] = None) -> None:
+        """Set items.updated to `at` (now when None). Inside a caller's transaction
+        it leaves the commit to the caller."""
+        with self._lock:
+            owns_transaction = not self.conn.in_transaction
+            at = at or datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self.conn.execute("UPDATE items SET updated = ? WHERE id = ?", (at, item_id))
+            if owns_transaction:
+                self.conn.commit()
+
     def project_index(self) -> "projects.Index":
         """The projects as they stand now, read once under the lock (one per request)."""
         return projects.index(self.conn, lock=self._lock)

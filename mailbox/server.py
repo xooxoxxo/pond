@@ -92,7 +92,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         """POST /asks, /asks/{id}/ack, /asks/{id}/steps, /asks/{id}/resolve,
         /asks/{id}/reply, /asks/{id}/reopen, /asks/{id}/answers, /asks/{id}/docs/release,
-        /asks/{id}/ask-about, /notify, /projects/{id}/merge, /projects/{id}/unmerge."""
+        /asks/{id}/ask-about, /asks/{id}/move, /notify, /projects/{id}/merge, /projects/{id}/unmerge."""
         self._responded = False
         self._project_index = None
         try:
@@ -202,7 +202,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             and parts[1] == "asks"
             and parts[2]
             and parts[3] in ("ack", "steps", "resolve", "reply", "reopen", "answers", "amend", "append", "accept",
-                             "problems", "progress", "ask-about")
+                             "problems", "progress", "ask-about", "move")
         ):
             # Exact split, never a substring check: /asks/xack is not /asks/x/ack.
             handler = {
@@ -218,6 +218,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
                 "problems": self.do_problems,
                 "progress": self.do_progress,
                 "ask-about": self.do_ask_about,
+                "move": self.do_move_ask,
             }
             handler[parts[3]](parts[2])
         elif (len(parts) == 5 and parts[0] == "" and parts[1] == "asks" and parts[2] and parts[3] == "docs"
@@ -288,7 +289,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
                     suffix[0] in ("ack", "steps", "resolve", "amend", "append")):
                 return
             if len(suffix) == 1 and suffix[0] in (
-                    "reply", "answers", "ask-about", "progress", "accept", "problems", "reopen"):
+                    "reply", "answers", "ask-about", "progress", "accept", "problems", "reopen", "move"):
                 if is_agent:
                     raise AdmissionError(403, "approved device required")
                 return
@@ -1126,13 +1127,15 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             return self.send_json({"error": "unauthorized"}, 401)
         self.send_json(self.server.service.projects_listing(), 200)
 
-    def _project_change(self, change) -> None:
+    def _project_change(self, change, refused=None) -> None:
         """An owner change to the projects, owner always: check_auth, the owner
-        check, the JSON body, then `change(body, device)` — 200 with the listing it
-        returns; a projects.ProjectError is answered with its status and body."""
+        check, the JSON body, then `change(body, device, auth)` — 200 with what it
+        returns; a projects.ProjectError is answered with its status and body,
+        passed through `refused(body)` when given."""
         if not self.check_auth():
             return self.send_json({"error": "unauthorized"}, 401)
-        if self._owner(always=True) is None:
+        auth = self._owner(always=True)
+        if auth is None:
             return
         body = self._json_body()
         if body is None:
@@ -1145,16 +1148,16 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "unknown owner key"}, 403)
             device = by.id
         try:
-            result = change(body, device)
+            result = change(body, device, auth)
         except projects.ProjectError as exc:
-            return self.send_json(exc.body, exc.status)
+            return self.send_json(refused(exc.body) if refused else exc.body, exc.status)
         self.send_json(result, 200)
 
     def do_patch_project(self, project_id: str) -> None:
         """PATCH /projects/{id} {"revision", "name"} or {"revision", "notSame"}."""
         service = self.server.service
 
-        def change(body, device):
+        def change(body, device, _auth):
             revision, member, value = projects.patch_request(body)
             if member == "name":
                 return service.rename_project(project_id, revision, value, device)
@@ -1166,7 +1169,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         """POST /projects/{id}/merge {"revision", "into"}: fold {id} into `into`."""
         service = self.server.service
 
-        def change(body, device):
+        def change(body, device, _auth):
             revision, into = projects.merge_request(body)
             return service.merge_projects(project_id, revision, into, device)
 
@@ -1176,10 +1179,33 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         """POST /projects/{id}/unmerge {"revision"}: undo {id}'s merge."""
         service = self.server.service
 
-        def change(body, device):
+        def change(body, device, _auth):
             return service.unmerge_project(project_id, projects.unmerge_request(body), device)
 
         self._project_change(change)
+
+    def do_move_ask(self, item_id: str) -> None:
+        """POST /asks/{id}/move {"from", "to"}: move an open ask to the project `to`,
+        owner always. → 200 {"item"}, also when it is already there (nothing is
+        written). 404 unknown ask or project; 409 ask is closed; 409 project changed
+        (`to` merged, or the ask is no longer in `from`) with the listing and the item."""
+        service = self.server.service
+
+        def answer(item):
+            self._project_index = None             # read the projects after the write
+            return {"item": self._wire(item, requirements=True)}
+
+        def change(body, device, auth):
+            from_id, to_id = projects.move_request(body)
+            return answer(service.move_ask(item_id, from_id, to_id, device, auth))
+
+        def refused(body):
+            item = service.store.get_item(item_id)
+            if body.get("error") != "project changed" or item is None:
+                return body
+            return {**body, **answer(item)}
+
+        self._project_change(change, refused)
 
     def do_get_events(self) -> None:
         """GET /events — read events after seq."""
