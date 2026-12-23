@@ -2154,7 +2154,7 @@ class Service:
             now = self._stamp()
             text = projects.move(conn, item_id, from_id, to_id, device, now)
             if text is not None:
-                self.store.append_event(item_id, "moved", "owner", text, auth=auth)
+                self.store.append_event(item_id, "moved", "owner", text, auth=auth, at=now)
                 self.store.touch(item_id, now)
         return self.store.get_item(item_id)
 

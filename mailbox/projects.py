@@ -315,6 +315,14 @@ class Index:
         found = self._aliases.get(name_key(posted))
         return found if found in self._projects else None
 
+    def home(self, posted: Optional[str]) -> Optional[str]:
+        """The project the posted name's alias belongs to (no moved row, no merge followed), or None."""
+        return self._home(posted, None)
+
+    def root(self, project_id: str) -> str:
+        """The project `project_id` is merged into at the end of its chain (itself when not merged)."""
+        return self._root(project_id)
+
     def _unknown(self, posted: Optional[str]) -> Optional[str]:
         """The folded name of a posted name no alias knows (only mid-rollback), else None."""
         if posted is None:
@@ -498,8 +506,8 @@ def rename(conn: sqlite3.Connection, project_id: str, revision: int, name: str, 
     owner = _alias(conn, key)
     if owner is not None:
         idx = index(conn)
-        if idx._root(owner) != project_id:
-            raise ProjectError(409, {"error": "name in use", "project": idx._root(owner)})
+        if idx.root(owner) != project_id:
+            raise ProjectError(409, {"error": "name in use", "project": idx.root(owner)})
     if name == current:
         return
     if revision != project_revision:
@@ -672,8 +680,9 @@ def move(conn: sqlite3.Connection, item_id: str, from_id: str, to_id: str, devic
     """Move an open ask from the project it is in now (`from_id`, its root) to the
     root `to_id`. Returns the `moved` event's text (`to`'s name) for the caller to
     append, or None when the ask is already in `to` (nothing is written). When
-    `to` is where the ask's posted name puts it anyway, its moved row goes; else it
-    is set. Only `ask_project`, the log and the revision change here: the caller
+    `to` is the posted name's own home (its alias, no merge followed), the moved row
+    goes; else it is set, also for a root the home is merged into, so the ask stays
+    where the owner put it after an unmerge. Only `ask_project`, the log and the revision change here: the caller
     appends the event and stamps the item. Runs inside the caller's transaction.
 
     404 unknown ask or `to`; 409 ask is closed; 409 project changed when `to` is
@@ -693,8 +702,9 @@ def move(conn: sqlite3.Connection, item_id: str, from_id: str, to_id: str, devic
         return None
     if current != from_id:
         raise _changed(conn)
-    natural = idx._home(posted, None)
-    if natural is not None and idx._root(natural) == to_id:
+    # Only the posted name's own home makes the row needless. A merged root is not
+    # enough: undoing that merge would take the ask away from where the owner put it.
+    if idx.home(posted) == to_id:
         conn.execute("DELETE FROM ask_project WHERE item_id = ?", (item_id,))
     else:
         conn.execute("""INSERT INTO ask_project (item_id, project_id) VALUES (?, ?)

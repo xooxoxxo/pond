@@ -1,6 +1,7 @@
 """Owner route on asks: POST /asks/{id}/move {"from", "to"} moves an open ask to
 another project. It is never an answer: it wakes no one and clears no wait."""
 from mailbox.tests.test_admission_scope import pond  # noqa: F401 — the fixture
+from mailbox.tests.test_projects_merge import _merge, _unmerge
 from mailbox.tests.test_projects_routes import _ask, _listing, _project, _rows, _sql
 from mailbox.tests.test_server import call, hcall, post_ask
 from mailbox.tests.test_step_wait import WAIT_DOC
@@ -81,16 +82,29 @@ def test_moving_back_deletes_the_row(pond):  # noqa: F811
     assert [e["text"] for e in _events(pond, item_id) if e["kind"] == "moved"] == ["Fish Pond", "Acme"]
 
 
-def test_moving_back_into_the_merged_home_deletes_the_row(pond):  # noqa: F811
-    # Posted under Bee, which is merged into Acme: Acme is where its name puts it anyway.
-    item_id = _ask(pond, "Bee")
-    _ask(pond, "Acme")
+def test_a_move_back_to_the_merged_root_keeps_the_row(pond):  # noqa: F811
+    # Posted under Acme, Acme merged into Leasekey; moved away and back to Leasekey.
+    item_id = _ask(pond, "Acme")
+    _ask(pond, "Leasekey")
     _ask(pond, "Fish Pond")
-    _sql(pond, "UPDATE projects SET merged_into = 'acme' WHERE id = 'bee'")
+    assert _merge(pond, "acme", {"revision": 1, "into": "leasekey"})[0] == 200
+    assert _move(pond, item_id, {"from": "leasekey", "to": "fish-pond"})[0] == 200
+    assert _move(pond, item_id, {"from": "fish-pond", "to": "leasekey"})[0] == 200
+    assert _moved_rows(pond) == [(item_id, "leasekey")]
+    # Undoing the merge leaves it where the owner put it.
+    assert _unmerge(pond, "acme", {"revision": 2})[0] == 200
+    assert _ref(pond, item_id)["id"] == "leasekey"
+
+
+def test_a_moved_event_carries_the_service_clock(pond):  # noqa: F811
+    item_id = _ask(pond, "Acme")
+    _ask(pond, "Fish Pond")
+    stamp = "2031-05-06T07:08:09+00:00"
+    pond.srv.service._stamp = lambda dt=None: stamp
     assert _move(pond, item_id, {"from": "acme", "to": "fish-pond"})[0] == 200
-    assert _move(pond, item_id, {"from": "fish-pond", "to": "acme"})[0] == 200
-    assert _moved_rows(pond) == []
-    assert _ref(pond, item_id)["id"] == "acme"
+    assert [e["at"] for e in _events(pond, item_id) if e["kind"] == "moved"] == [stamp]
+    assert _rows(pond, "SELECT updated FROM items WHERE id = ?", (item_id,))[0][0] == stamp
+    assert _rows(pond, "SELECT at FROM project_log WHERE kind = 'move'")[0][0] == stamp
 
 
 def test_a_closed_ask_stays(pond):  # noqa: F811

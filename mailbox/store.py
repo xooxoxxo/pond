@@ -498,12 +498,13 @@ class Store:
                      rev=rev, auth=auth)
 
     def append_event(self, item_id: str, kind: str, actor: str, text: Optional[str], *,
-                     rev: Optional[int] = None, auth: Optional[str] = None) -> Event:
+                     rev: Optional[int] = None, auth: Optional[str] = None, at: Optional[str] = None) -> Event:
         """Append an event and return it with the assigned seq. `rev` and `auth`
-        go to event_meta in the same transaction."""
+        go to event_meta in the same transaction. `at` is the stamp to give it
+        (the caller's clock), else now."""
         with self._lock:
             owns_transaction = not self.conn.in_transaction
-            at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            at = at or datetime.now(timezone.utc).isoformat(timespec="seconds")
             try:
                 event = self._insert_event(item_id, kind, actor, text, at, rev, auth)
                 if owns_transaction:
