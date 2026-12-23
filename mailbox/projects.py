@@ -564,8 +564,10 @@ def unmerge_request(body: Mapping) -> int:
 
 def merge(conn: sqlite3.Connection, project_id: str, revision: int, into: str, device: Optional[str],
           now: str) -> None:
-    """Fold `project_id` into `into` by setting `merged_into` only: no ask, post or
-    moved row is rewritten, so unmerge restores everything. The same merge again
+    """Fold `project_id` (with anything merged into it) into `into` by setting
+    `merged_into` only: no ask, post or moved row is rewritten, so unmerge restores
+    everything. Both must be roots, but `project_id` may have merged projects of
+    its own, so chains can be two or more levels deep. The same merge again
     changes nothing. Runs inside the caller's transaction."""
     row, kept = _row(conn, project_id), _row(conn, into)
     if row is None or kept is None:
@@ -586,10 +588,33 @@ def merge(conn: sqlite3.Connection, project_id: str, revision: int, into: str, d
     _log(conn, "merge", project_id, other_id=into, old=kept[0], device=device, now=now)
 
 
+def _in_tree(conn: sqlite3.Connection, project_id: str, top: str) -> bool:
+    """Whether `top` is `project_id` or on its `merged_into` chain, as the table stands now."""
+    merged = dict(conn.execute("SELECT id, merged_into FROM projects").fetchall())
+    seen: set[str] = set()
+    while project_id is not None and project_id not in seen:
+        if project_id == top:
+            return True
+        seen.add(project_id)
+        project_id = merged.get(project_id)
+    return False
+
+
+def _fits(conn: sqlite3.Connection, name: str, kept_id: str) -> bool:
+    """A name the kept project can carry: its fold is no alias, or an alias in the kept tree."""
+    owner = _alias(conn, name_key(name))
+    return owner is None or _in_tree(conn, owner, kept_id)
+
+
 def unmerge(conn: sqlite3.Connection, project_id: str, revision: int, device: Optional[str], now: str) -> None:
-    """Undo `project_id`'s merge. A project not merged changes nothing. When the kept
-    project now carries a name of `project_id`'s (renamed to it while merged), it
-    gets back its name from before the merge. Runs inside the caller's transaction."""
+    """Undo `project_id`'s merge, splitting its whole subtree off the kept project
+    (chains can be two or more levels deep: C into B, then B into A; undoing B
+    takes C with it). A project not merged changes nothing. When the kept project's
+    name now belongs to the split-off tree (renamed to it while merged), it gets
+    the first of these whose fold is no alias (one is added) or an alias in its own
+    tree: its name at the latest merge, its first name, its id. So every root's
+    name folds to an alias of its own tree and no two roots share one. Runs inside
+    the caller's transaction."""
     row = _row(conn, project_id)
     if row is None:
         raise _not_found()
@@ -599,20 +624,22 @@ def unmerge(conn: sqlite3.Connection, project_id: str, revision: int, device: Op
     if revision != project_revision:
         raise _changed(conn)
     kept_name = _row(conn, kept_id)[0]
+    conn.execute("UPDATE projects SET merged_into = NULL WHERE id = ?", (project_id,))
     restored = None
-    if _alias(conn, name_key(kept_name)) == project_id:
+    if not _fits(conn, kept_name, kept_id):
         logged = conn.execute(
             """SELECT old FROM project_log WHERE kind = 'merge' AND project_id = ? AND other_id = ?
                ORDER BY seq DESC LIMIT 1""", (project_id, kept_id)).fetchone()
-        if logged is not None and logged[0] is not None:
-            restored = logged[0]
-    conn.execute("UPDATE projects SET merged_into = NULL WHERE id = ?", (project_id,))
-    if restored is not None:
-        # That name may since have gone to another tree (a nested merge undone):
-        # then the kept project's first name, whose alias is always its own.
-        owner = _alias(conn, name_key(restored))
-        if owner is not None and index(conn)._root(owner) != kept_id:
-            restored = shorten(conn.execute("SELECT first_name FROM projects WHERE id = ?", (kept_id,)).fetchone()[0])
+        first_name = conn.execute("SELECT first_name FROM projects WHERE id = ?", (kept_id,)).fetchone()[0]
+        candidates = [logged[0] if logged else None, shorten(first_name), kept_id]
+        restored = next((c for c in candidates if c and _fits(conn, c, kept_id)), None)
+        if restored is None:
+            # Only an id whose fold another tree took gets here; keep it all the same.
+            logger.warning("[mailbox] projects: no free name to give back after an unmerge")
+            restored = kept_id
+        if _alias(conn, name_key(restored)) is None:
+            conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)",
+                         (name_key(restored), kept_id))
         conn.execute("UPDATE projects SET name = ? WHERE id = ?", (restored, kept_id))
     _touch(conn, project_id, now)
     _touch(conn, kept_id, now)
