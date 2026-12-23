@@ -16,7 +16,7 @@ def test_board_migration_keeps_legacy_rows_and_can_run_twice(tmp_path, monkeypat
     migrations.migrate(store.conn)
     names = {r[0] for r in store.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"posts", "post_messages", "board_sessions", "board_operations", "board_notices"} <= names
-    assert store.conn.execute("PRAGMA user_version").fetchone() == (8,)
+    assert store.conn.execute("PRAGMA user_version").fetchone() == (migrations.SCHEMA_VERSION,)
     assert store.conn.execute("SELECT value FROM settings WHERE key='before-board'").fetchone() == ("true",)
     assert store.conn.execute("PRAGMA foreign_key_check").fetchall() == []
     store.close()

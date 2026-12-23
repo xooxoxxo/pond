@@ -8,7 +8,9 @@ import re
 import sqlite3
 import time
 import uuid
+from datetime import datetime, timezone
 
+from mailbox import projects
 from mailbox.admission import AdmissionError
 from mailbox.board_rules import validate_message, validate_post, validate_reply
 
@@ -176,6 +178,8 @@ class Board:
         seq = self._message(db, post_id, principal, "post", turn, now, body["operationId"])
         db.execute("UPDATE posts SET turn_seq=? WHERE id=?", (seq, post_id))
         self._notice(db, session, post_id, now)
+        projects.ensure(db, body["project"],
+                        datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"))
         return {"id": post_id, "openUrl": "hook://p/" + post_id}
 
     def _follow(self, db, post, principal, body, now):

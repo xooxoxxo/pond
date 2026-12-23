@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
 from mailbox import docs as _documents
-from mailbox import migrations
+from mailbox import migrations, projects
 from mailbox.instructable import MAX_DOC_BYTES
 
 
@@ -680,6 +680,7 @@ class Store:
                 if message_id:
                     self.conn.execute("INSERT OR IGNORE INTO tg_messages (message_id, item_id, rev) VALUES (?, ?, 1)",
                                       (int(message_id), item.id))
+                projects.ensure(self.conn, item.project_id, item.updated)
                 self.conn.commit()
             except BaseException:
                 self.conn.rollback()
@@ -719,6 +720,7 @@ class Store:
                     (item.id, signature, item.created, item.created, excerpt),
                 )
                 self._insert_event(item.id, "posted", "hook", None, item.created, None, None)
+                projects.ensure(self.conn, item.project_id, item.created)
                 self.conn.commit()
             except BaseException:
                 self.conn.rollback()
