@@ -41,7 +41,8 @@
       "ownerKeyDates",
       "fields",
       "brief",
-      "longAnswers"
+      "longAnswers",
+      "projects"
      ]
     }
    },

@@ -1,0 +1,620 @@
+{
+ "pond": "1.19.0",
+ "cases": [
+  {
+   "name": "rename",
+   "kind": "projects",
+   "request": {
+    "method": "PATCH",
+    "path": "/projects/leasekey",
+    "body": {
+     "revision": 1,
+     "name": "Acme — Site, Shop"
+    }
+   },
+   "status": 200,
+   "body": {
+    "revision": 5,
+    "projects": [
+     {
+      "id": "acme",
+      "name": "Acme",
+      "firstName": "Acme",
+      "mergedInto": null,
+      "revision": 1,
+      "aliases": [
+       "acme"
+      ],
+      "open": 1
+     },
+     {
+      "id": "cafe",
+      "name": "Café",
+      "firstName": "Café",
+      "mergedInto": null,
+      "revision": 1,
+      "aliases": [
+       "café"
+      ],
+      "open": 1
+     },
+     {
+      "id": "cafe-2",
+      "name": "Cafe",
+      "firstName": "Cafe",
+      "mergedInto": null,
+      "revision": 1,
+      "aliases": [
+       "cafe"
+      ],
+      "open": 1
+     },
+     {
+      "id": "leasekey",
+      "name": "Acme — Site, Shop",
+      "firstName": "Leasekey",
+      "mergedInto": null,
+      "revision": 2,
+      "aliases": [
+       "acme-site,-shop",
+       "leasekey"
+      ],
+      "open": 1
+     }
+    ],
+    "suggestions": [
+     {
+      "projects": [
+       "acme",
+       "leasekey"
+      ],
+      "reason": "prefix"
+     },
+     {
+      "projects": [
+       "cafe",
+       "cafe-2"
+      ],
+      "reason": "alike"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ask-after-rename",
+   "kind": "ask",
+   "request": {
+    "method": "GET",
+    "path": "/asks/00000000-0000-4000-8000-000000000002",
+    "body": null
+   },
+   "status": 200,
+   "body": {
+    "item": {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "source": "xo-mailbox",
+     "title": "Rotate the Leasekey signing key",
+     "status": "open",
+     "priority": 1,
+     "pinned": false,
+     "rolling": false,
+     "payloadType": "xo.ask",
+     "payload": {
+      "key": "3512b165b493aceb",
+      "why": null,
+      "cmd": null,
+      "link": null,
+      "tg_chat_id": 12345,
+      "tg_message_id": 2,
+      "note": null
+     },
+     "links": [],
+     "created": "{time}",
+     "updated": "{time}",
+     "anchor": null,
+     "recurrence": null,
+     "snoozeUntil": null,
+     "projectId": "Acme — Site, Shop",
+     "lane": "personal",
+     "completedAt": null,
+     "projectRef": {
+      "id": "leasekey",
+      "name": "Acme — Site, Shop",
+      "firstName": "Leasekey",
+      "home": "Leasekey"
+     }
+    },
+    "events": [
+     {
+      "seq": 1,
+      "itemId": "00000000-0000-4000-8000-000000000002",
+      "kind": "posted",
+      "actor": "session",
+      "text": null,
+      "at": "{time}",
+      "rev": null,
+      "auth": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "merge",
+   "kind": "projects",
+   "request": {
+    "method": "POST",
+    "path": "/projects/cafe-2/merge",
+    "body": {
+     "revision": 1,
+     "into": "cafe"
+    }
+   },
+   "status": 200,
+   "body": {
+    "revision": 6,
+    "projects": [
+     {
+      "id": "acme",
+      "name": "Acme",
+      "firstName": "Acme",
+      "mergedInto": null,
+      "revision": 1,
+      "aliases": [
+       "acme"
+      ],
+      "open": 1
+     },
+     {
+      "id": "cafe",
+      "name": "Café",
+      "firstName": "Café",
+      "mergedInto": null,
+      "revision": 2,
+      "aliases": [
+       "café"
+      ],
+      "open": 2
+     },
+     {
+      "id": "cafe-2",
+      "name": "Cafe",
+      "firstName": "Cafe",
+      "mergedInto": "cafe",
+      "revision": 2,
+      "aliases": [
+       "cafe"
+      ],
+      "open": 0
+     },
+     {
+      "id": "leasekey",
+      "name": "Acme — Site, Shop",
+      "firstName": "Leasekey",
+      "mergedInto": null,
+      "revision": 2,
+      "aliases": [
+       "acme-site,-shop",
+       "leasekey"
+      ],
+      "open": 1
+     }
+    ],
+    "suggestions": [
+     {
+      "projects": [
+       "acme",
+       "leasekey"
+      ],
+      "reason": "prefix"
+     }
+    ]
+   }
+  },
+  {
+   "name": "ask-after-merge",
+   "kind": "ask",
+   "request": {
+    "method": "GET",
+    "path": "/asks/00000000-0000-4000-8000-000000000005",
+    "body": null
+   },
+   "status": 200,
+   "body": {
+    "item": {
+     "id": "00000000-0000-4000-8000-000000000005",
+     "source": "xo-mailbox",
+     "title": "Fix the Cafe menu page",
+     "status": "open",
+     "priority": 1,
+     "pinned": false,
+     "rolling": false,
+     "payloadType": "xo.ask",
+     "payload": {
+      "key": "2dd810b76e7358d3",
+      "why": null,
+      "cmd": null,
+      "link": null,
+      "tg_chat_id": 12345,
+      "tg_message_id": 5,
+      "note": null
+     },
+     "links": [],
+     "created": "{time}",
+     "updated": "{time}",
+     "anchor": null,
+     "recurrence": null,
+     "snoozeUntil": null,
+     "projectId": "Café",
+     "lane": "personal",
+     "completedAt": null,
+     "projectRef": {
+      "id": "cafe",
+      "name": "Café",
+      "firstName": "Café",
+      "home": "Cafe"
+     }
+    },
+    "events": [
+     {
+      "seq": 4,
+      "itemId": "00000000-0000-4000-8000-000000000005",
+      "kind": "posted",
+      "actor": "session",
+      "text": null,
+      "at": "{time}",
+      "rev": null,
+      "auth": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "move",
+   "kind": "ask",
+   "request": {
+    "method": "POST",
+    "path": "/asks/00000000-0000-4000-8000-000000000003/move",
+    "body": {
+     "from": "acme",
+     "to": "cafe"
+    }
+   },
+   "status": 200,
+   "body": {
+    "item": {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "source": "xo-mailbox",
+     "title": "Renew the Acme certificate",
+     "status": "open",
+     "priority": 1,
+     "pinned": false,
+     "rolling": false,
+     "payloadType": "xo.ask",
+     "payload": {
+      "key": "fa659d23559707f5",
+      "why": null,
+      "cmd": null,
+      "link": null,
+      "tg_chat_id": 12345,
+      "tg_message_id": 3,
+      "note": null
+     },
+     "links": [],
+     "created": "{time}",
+     "updated": "{time}",
+     "anchor": null,
+     "recurrence": null,
+     "snoozeUntil": null,
+     "projectId": "Café",
+     "lane": "personal",
+     "completedAt": null,
+     "projectRef": {
+      "id": "cafe",
+      "name": "Café",
+      "firstName": "Café",
+      "home": "Café"
+     }
+    }
+   }
+  },
+  {
+   "name": "ask-moved-event",
+   "kind": "ask",
+   "request": {
+    "method": "GET",
+    "path": "/asks/00000000-0000-4000-8000-000000000003",
+    "body": null
+   },
+   "status": 200,
+   "body": {
+    "item": {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "source": "xo-mailbox",
+     "title": "Renew the Acme certificate",
+     "status": "open",
+     "priority": 1,
+     "pinned": false,
+     "rolling": false,
+     "payloadType": "xo.ask",
+     "payload": {
+      "key": "fa659d23559707f5",
+      "why": null,
+      "cmd": null,
+      "link": null,
+      "tg_chat_id": 12345,
+      "tg_message_id": 3,
+      "note": null
+     },
+     "links": [],
+     "created": "{time}",
+     "updated": "{time}",
+     "anchor": null,
+     "recurrence": null,
+     "snoozeUntil": null,
+     "projectId": "Café",
+     "lane": "personal",
+     "completedAt": null,
+     "projectRef": {
+      "id": "cafe",
+      "name": "Café",
+      "firstName": "Café",
+      "home": "Café"
+     }
+    },
+    "events": [
+     {
+      "seq": 2,
+      "itemId": "00000000-0000-4000-8000-000000000003",
+      "kind": "posted",
+      "actor": "session",
+      "text": null,
+      "at": "{time}",
+      "rev": null,
+      "auth": null
+     },
+     {
+      "seq": 7,
+      "itemId": "00000000-0000-4000-8000-000000000003",
+      "kind": "moved",
+      "actor": "owner",
+      "text": "Café",
+      "at": "{time}",
+      "rev": null,
+      "auth": "owner-key"
+     }
+    ]
+   }
+  },
+  {
+   "name": "error-invalid-name",
+   "kind": "error",
+   "request": {
+    "method": "PATCH",
+    "path": "/projects/acme",
+    "body": {
+     "revision": 1,
+     "name": "Acme\nShop"
+    }
+   },
+   "status": 400,
+   "body": {
+    "error": "invalid name",
+    "details": [
+     "name: must be a single line"
+    ]
+   }
+  },
+  {
+   "name": "error-secret-like",
+   "kind": "error",
+   "request": {
+    "method": "PATCH",
+    "path": "/projects/acme",
+    "body": {
+     "revision": 1,
+     "name": "Acme sk-ant-example"
+    }
+   },
+   "status": 400,
+   "body": {
+    "error": "invalid name",
+    "details": [
+     "name: secret-like value"
+    ]
+   }
+  },
+  {
+   "name": "error-name-in-use",
+   "kind": "error",
+   "request": {
+    "method": "PATCH",
+    "path": "/projects/acme",
+    "body": {
+     "revision": 1,
+     "name": "Cafe"
+    }
+   },
+   "status": 409,
+   "body": {
+    "error": "name in use",
+    "project": "cafe"
+   }
+  },
+  {
+   "name": "error-project-changed",
+   "kind": "error",
+   "request": {
+    "method": "PATCH",
+    "path": "/projects/leasekey",
+    "body": {
+     "revision": 1,
+     "name": "Leasekey"
+    }
+   },
+   "status": 409,
+   "body": {
+    "error": "project changed",
+    "projects": {
+     "revision": 7,
+     "projects": [
+      {
+       "id": "acme",
+       "name": "Acme",
+       "firstName": "Acme",
+       "mergedInto": null,
+       "revision": 1,
+       "aliases": [
+        "acme"
+       ],
+       "open": 0
+      },
+      {
+       "id": "cafe",
+       "name": "Café",
+       "firstName": "Café",
+       "mergedInto": null,
+       "revision": 2,
+       "aliases": [
+        "café"
+       ],
+       "open": 3
+      },
+      {
+       "id": "cafe-2",
+       "name": "Cafe",
+       "firstName": "Cafe",
+       "mergedInto": "cafe",
+       "revision": 2,
+       "aliases": [
+        "cafe"
+       ],
+       "open": 0
+      },
+      {
+       "id": "leasekey",
+       "name": "Acme — Site, Shop",
+       "firstName": "Leasekey",
+       "mergedInto": null,
+       "revision": 2,
+       "aliases": [
+        "acme-site,-shop",
+        "leasekey"
+       ],
+       "open": 1
+      }
+     ],
+     "suggestions": [
+      {
+       "projects": [
+        "acme",
+        "leasekey"
+       ],
+       "reason": "prefix"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "error-ask-closed",
+   "kind": "error",
+   "request": {
+    "method": "POST",
+    "path": "/asks/00000000-0000-4000-8000-000000000006/move",
+    "body": {
+     "from": "acme",
+     "to": "cafe"
+    }
+   },
+   "status": 409,
+   "body": {
+    "error": "ask is closed"
+   }
+  },
+  {
+   "name": "error-owner-key-required",
+   "kind": "error",
+   "request": {
+    "method": "PATCH",
+    "path": "/projects/acme",
+    "body": {
+     "revision": 1,
+     "name": "Café"
+    }
+   },
+   "status": 403,
+   "body": {
+    "error": "owner key required"
+   }
+  },
+  {
+   "name": "listing",
+   "kind": "projects",
+   "request": {
+    "method": "GET",
+    "path": "/projects",
+    "body": null
+   },
+   "status": 200,
+   "body": {
+    "revision": 7,
+    "projects": [
+     {
+      "id": "acme",
+      "name": "Acme",
+      "firstName": "Acme",
+      "mergedInto": null,
+      "revision": 1,
+      "aliases": [
+       "acme"
+      ],
+      "open": 0
+     },
+     {
+      "id": "cafe",
+      "name": "Café",
+      "firstName": "Café",
+      "mergedInto": null,
+      "revision": 2,
+      "aliases": [
+       "café"
+      ],
+      "open": 3
+     },
+     {
+      "id": "cafe-2",
+      "name": "Cafe",
+      "firstName": "Cafe",
+      "mergedInto": "cafe",
+      "revision": 2,
+      "aliases": [
+       "cafe"
+      ],
+      "open": 0
+     },
+     {
+      "id": "leasekey",
+      "name": "Acme — Site, Shop",
+      "firstName": "Leasekey",
+      "mergedInto": null,
+      "revision": 2,
+      "aliases": [
+       "acme-site,-shop",
+       "leasekey"
+      ],
+      "open": 1
+     }
+    ],
+    "suggestions": [
+     {
+      "projects": [
+       "acme",
+       "leasekey"
+      ],
+      "reason": "prefix"
+     }
+    ]
+   }
+  }
+ ]
+}

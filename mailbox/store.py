@@ -352,9 +352,37 @@ class Store:
             cols = [d[0] for d in cursor.description]
             return Item(**{cols[i]: row[i] for i in range(len(cols))})
 
+    def touch(self, item_id: str, at: Optional[str] = None) -> None:
+        """Set items.updated to `at` (now when None). Inside a caller's transaction
+        it leaves the commit to the caller."""
+        with self._lock:
+            owns_transaction = not self.conn.in_transaction
+            at = at or datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self.conn.execute("UPDATE items SET updated = ? WHERE id = ?", (at, item_id))
+            if owns_transaction:
+                self.conn.commit()
+
     def project_index(self) -> "projects.Index":
         """The projects as they stand now, read once under the lock (one per request)."""
         return projects.index(self.conn, lock=self._lock)
+
+    def project_listing(self) -> dict:
+        """GET /projects, read under the lock."""
+        with self._lock:
+            return projects.listing(self.conn)
+
+    @contextmanager
+    def project_transaction(self):
+        """One owner change to the projects: BEGIN IMMEDIATE under the lock, the
+        connection yielded, committed on success and rolled back on any error."""
+        with self._lock:
+            try:
+                self.conn.execute("BEGIN IMMEDIATE")
+                yield self.conn
+                self.conn.commit()
+            except BaseException:
+                self.conn.rollback()
+                raise
 
     # The kind filter of list_items: a bug has a bugs row, an ask has none.
     _KINDS = {
@@ -470,12 +498,13 @@ class Store:
                      rev=rev, auth=auth)
 
     def append_event(self, item_id: str, kind: str, actor: str, text: Optional[str], *,
-                     rev: Optional[int] = None, auth: Optional[str] = None) -> Event:
+                     rev: Optional[int] = None, auth: Optional[str] = None, at: Optional[str] = None) -> Event:
         """Append an event and return it with the assigned seq. `rev` and `auth`
-        go to event_meta in the same transaction."""
+        go to event_meta in the same transaction. `at` is the stamp to give it
+        (the caller's clock), else now."""
         with self._lock:
             owns_transaction = not self.conn.in_transaction
-            at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            at = at or datetime.now(timezone.utc).isoformat(timespec="seconds")
             try:
                 event = self._insert_event(item_id, kind, actor, text, at, rev, auth)
                 if owns_transaction:

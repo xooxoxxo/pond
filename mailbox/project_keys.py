@@ -73,8 +73,13 @@ def skeleton(name: str) -> str:
     return "".join(c for c in _unaccent(_fold(name)) if c.isalnum())
 
 
+def prefix_fold(name: str) -> str:
+    """What `similar` compares for "prefix": the name, trimmed of white space, folded."""
+    return _fold(name.strip(_WHITE))
+
+
 def similar(a: str, b: str) -> Optional[str]:
-    fa, fb = _fold(a.strip(_WHITE)), _fold(b.strip(_WHITE))
+    fa, fb = prefix_fold(a), prefix_fold(b)
     short = a
     if len(fb) < len(fa):
         fa, fb, short = fb, fa, b

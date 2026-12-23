@@ -6,13 +6,14 @@ alias primary key is the second guard.
 """
 import logging
 import sqlite3
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from mailbox.project_keys import base_slug, name_key, shorten, similar
+from mailbox.project_keys import SUGGEST_MIN, base_slug, name_key, prefix_fold, shorten, similar, skeleton
+from mailbox.revisions import check_note
 
 logger = logging.getLogger("mailbox")
 
@@ -314,6 +315,14 @@ class Index:
         found = self._aliases.get(name_key(posted))
         return found if found in self._projects else None
 
+    def home(self, posted: Optional[str]) -> Optional[str]:
+        """The project the posted name's alias belongs to (no moved row, no merge followed), or None."""
+        return self._home(posted, None)
+
+    def root(self, project_id: str) -> str:
+        """The project `project_id` is merged into at the end of its chain (itself when not merged)."""
+        return self._root(project_id)
+
     def _unknown(self, posted: Optional[str]) -> Optional[str]:
         """The folded name of a posted name no alias knows (only mid-rollback), else None."""
         if posted is None:
@@ -396,3 +405,385 @@ def index(conn: sqlite3.Connection, lock: Optional[AbstractContextManager] = Non
             revision(conn),
             spellings=spellings,
         )
+
+
+# --- owner routes: list, rename, not the same ---
+
+NAME_LIMIT = 60
+
+
+class ProjectError(Exception):
+    """An owner route's refusal: the HTTP status and the JSON body to answer with."""
+
+    def __init__(self, status: int, body: dict):
+        super().__init__(body.get("error"))
+        self.status = status
+        self.body = body
+
+
+def _not_found() -> ProjectError:
+    return ProjectError(404, {"error": "not found"})
+
+
+def _changed(conn: sqlite3.Connection) -> ProjectError:
+    return ProjectError(409, {"error": "project changed", "projects": listing(conn)})
+
+
+def listing(conn: sqlite3.Connection) -> dict:
+    """GET /projects: the revision, every project (merged ones too) by id with its
+    aliases and the open asks whose root it is, and the suggestions."""
+    idx = index(conn)
+    aliases: dict[str, list[str]] = {}
+    for key, project_id in conn.execute("SELECT alias_key, project_id FROM project_aliases ORDER BY alias_key"):
+        aliases.setdefault(project_id, []).append(key)
+    open_asks: dict[str, int] = {}
+    for item_id, posted in conn.execute("SELECT id, project_id FROM items WHERE status = 'open'"):
+        root = idx.project_id(posted, item_id)
+        if root is not None:
+            open_asks[root] = open_asks.get(root, 0) + 1
+    rows = conn.execute(
+        "SELECT id, name, first_name, merged_into, revision FROM projects ORDER BY id").fetchall()
+    active = [(pid, name) for pid, name, _, merged_into, _ in rows if merged_into is None]
+    return {
+        "revision": idx.revision,
+        "projects": [{"id": pid, "name": name, "firstName": first_name, "mergedInto": merged_into,
+                      "revision": rev, "aliases": aliases.get(pid, []),
+                      "open": 0 if merged_into is not None else open_asks.get(pid, 0)}
+                     for pid, name, first_name, merged_into, rev in rows],
+        "suggestions": suggestions(conn, active),
+    }
+
+
+SUGGESTIONS_MAX = 100
+GROUP_MAX = 50           # ids (lowest first) a skeleton group pairs up
+PREFIX_MAX = 50          # names a folded name is checked against, forward in sorted order
+CANDIDATES_MAX = 20_000  # candidate pairs one listing examines
+
+
+def candidate_pairs(active: list[tuple[str, str]]) -> Iterator[tuple[str, str]]:
+    """Pairs of ids in `active` ((id, name)) that `similar` could join, as (lower id,
+    higher id), without comparing all pairs; a pair may come twice. "alike" needs the
+    same skeleton of at least SUGGEST_MIN letters or digits, so only the first
+    GROUP_MAX ids of one skeleton group pair up. "prefix" needs the shorter name's
+    skeleton to have SUGGEST_MIN and its fold to start the other's; in sorted order
+    every fold it starts follows it in one run, of which PREFIX_MAX are taken. The
+    bounds change nothing for names a person picks; they cap what a flood costs."""
+    def pair(a_id: str, b_id: str) -> tuple[str, str]:
+        return (a_id, b_id) if a_id < b_id else (b_id, a_id)
+
+    skeletons = {pid: skeleton(name) for pid, name in active}
+    groups: dict[str, list[str]] = {}
+    for pid, _ in active:
+        if len(skeletons[pid]) >= SUGGEST_MIN:
+            groups.setdefault(skeletons[pid], []).append(pid)
+    for ids in groups.values():
+        ids = sorted(ids)[:GROUP_MAX]
+        for i, a_id in enumerate(ids):
+            for b_id in ids[i + 1:]:
+                yield a_id, b_id
+    folds = sorted((prefix_fold(name), pid) for pid, name in active)
+    for i, (fold, a_id) in enumerate(folds):
+        if len(skeletons[a_id]) < SUGGEST_MIN:
+            continue
+        for other, b_id in folds[i + 1:i + 1 + PREFIX_MAX]:
+            if not other.startswith(fold):
+                break
+            if b_id != a_id:
+                yield pair(a_id, b_id)
+
+
+def suggestions(conn: sqlite3.Connection, active: list[tuple[str, str]]) -> list[dict]:
+    """Pairs of projects that are not merged (`active`, (id, name)) whose names look
+    alike (`similar`) and that the owner has not marked as not the same:
+    {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, sorted by pair,
+    at most SUGGESTIONS_MAX. At most CANDIDATES_MAX candidates from `candidate_pairs`
+    are examined, so a listing stays near-linear however many names agents post.
+    The bound is shared by both passes, skeleton groups first: a flood of large
+    skeleton groups can use it up before any prefix pair is examined. Every
+    suggestion returned is still correct, but some may then be missing."""
+    names = dict(active)
+    not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
+    seen: set[tuple[str, str]] = set()
+    found = []
+    for examined, candidate in enumerate(candidate_pairs(active)):
+        if examined == CANDIDATES_MAX:
+            break
+        if candidate in seen or candidate in not_same:
+            continue
+        seen.add(candidate)
+        reason = similar(names[candidate[0]], names[candidate[1]])
+        if reason is not None:
+            found.append({"projects": list(candidate), "reason": reason})
+    found.sort(key=lambda suggestion: suggestion["projects"])
+    return found[:SUGGESTIONS_MAX]
+
+
+def patch_request(body: Mapping) -> tuple[int, str, str]:
+    """PATCH /projects/{id}'s body, exactly {"revision", "name"} or {"revision",
+    "notSame"}, as (revision, "name" | "notSame", value). The name itself is
+    checked by `rename`. 400 invalid request otherwise."""
+    details = []
+    members = set(body)
+    if members not in ({"revision", "name"}, {"revision", "notSame"}):
+        details.append('body: exactly "revision" and one of "name" or "notSame"')
+    if type(body.get("revision")) is not int:
+        details.append("revision: must be an integer")
+    if "notSame" in body and not (isinstance(body["notSame"], str) and body["notSame"]):
+        details.append("notSame: must be a project id")
+    if details:
+        raise ProjectError(400, {"error": "invalid request", "details": details})
+    member = "name" if "name" in body else "notSame"
+    return body["revision"], member, body[member]
+
+
+def _row(conn: sqlite3.Connection, project_id: str) -> Optional[tuple[str, Optional[str], int]]:
+    """(name, merged_into, revision) of a project, or None."""
+    return conn.execute("SELECT name, merged_into, revision FROM projects WHERE id = ?", (project_id,)).fetchone()
+
+
+def _touch(conn: sqlite3.Connection, project_id: str, now: str) -> None:
+    conn.execute("UPDATE projects SET revision = revision + 1, updated = ? WHERE id = ?", (now, project_id))
+
+
+def _log(conn: sqlite3.Connection, kind: str, project_id: str, *, other_id: Optional[str] = None,
+         item_id: Optional[str] = None, old: Optional[str] = None, new: Optional[str] = None,
+         device: Optional[str], now: str) -> None:
+    conn.execute(
+        "INSERT INTO project_log (kind, project_id, other_id, item_id, old, new, at, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (kind, project_id, other_id, item_id, old, new, now, device))
+
+
+def rename(conn: sqlite3.Connection, project_id: str, revision: int, name: str, device: Optional[str],
+           now: str) -> None:
+    """Give a project that is not merged a new name. The same name again changes
+    nothing; a name whose alias belongs to another tree is in use; a new folded
+    name becomes an alias. Spaces around the name are trimmed first, so the
+    current name with spaces around it is the same name. Runs inside the
+    caller's transaction."""
+    row = _row(conn, project_id)
+    if row is None:
+        raise _not_found()
+    if isinstance(name, str):
+        name = name.strip()
+    details = check_note("name", name, NAME_LIMIT)
+    if details:
+        raise ProjectError(400, {"error": "invalid name", "details": details})
+    current, merged_into, project_revision = row
+    if merged_into is not None:
+        raise _changed(conn)
+    key = name_key(name)
+    owner = _alias(conn, key)
+    if owner is not None:
+        idx = index(conn)
+        if idx.root(owner) != project_id:
+            raise ProjectError(409, {"error": "name in use", "project": idx.root(owner)})
+    if name == current:
+        return
+    if revision != project_revision:
+        raise _changed(conn)
+    conn.execute("UPDATE projects SET name = ? WHERE id = ?", (name, project_id))
+    _touch(conn, project_id, now)
+    if owner is None:
+        conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (key, project_id))
+    bump(conn)
+    _log(conn, "rename", project_id, old=current, new=name, device=device, now=now)
+
+
+def not_same(conn: sqlite3.Connection, project_id: str, revision: int, other_id: str, device: Optional[str],
+             now: str) -> None:
+    """Record that two projects are not the same, so they are never suggested
+    together. The pair again changes nothing. Runs inside the caller's transaction."""
+    row = _row(conn, project_id)
+    if row is None or _row(conn, other_id) is None:
+        raise _not_found()
+    if other_id == project_id:
+        raise ProjectError(400, {"error": "invalid request", "details": ["notSame: must be another project"]})
+    a, b = sorted((project_id, other_id))
+    if conn.execute("SELECT 1 FROM project_not_same WHERE a = ? AND b = ?", (a, b)).fetchone():
+        return
+    if revision != row[2]:
+        raise _changed(conn)
+    conn.execute("INSERT INTO project_not_same (a, b, at) VALUES (?, ?, ?)", (a, b, now))
+    _touch(conn, project_id, now)
+    _touch(conn, other_id, now)
+    bump(conn)
+    _log(conn, "not-same", project_id, other_id=other_id, device=device, now=now)
+
+
+def _invalid(*details: str) -> ProjectError:
+    return ProjectError(400, {"error": "invalid request", "details": list(details)})
+
+
+def merge_request(body: Mapping) -> tuple[int, str]:
+    """POST /projects/{id}/merge's body, exactly {"revision", "into"}, as
+    (revision, into). 400 invalid request otherwise."""
+    details = []
+    if set(body) != {"revision", "into"}:
+        details.append('body: exactly "revision" and "into"')
+    if type(body.get("revision")) is not int:
+        details.append("revision: must be an integer")
+    if not (isinstance(body.get("into"), str) and body["into"]):
+        details.append("into: must be a project id")
+    if details:
+        raise _invalid(*details)
+    return body["revision"], body["into"]
+
+
+def unmerge_request(body: Mapping) -> int:
+    """POST /projects/{id}/unmerge's body, exactly {"revision"}. 400 invalid request otherwise."""
+    details = []
+    if set(body) != {"revision"}:
+        details.append('body: exactly "revision"')
+    if type(body.get("revision")) is not int:
+        details.append("revision: must be an integer")
+    if details:
+        raise _invalid(*details)
+    return body["revision"]
+
+
+def merge(conn: sqlite3.Connection, project_id: str, revision: int, into: str, device: Optional[str],
+          now: str) -> None:
+    """Fold `project_id` (with anything merged into it) into `into` by setting
+    `merged_into` only: no ask, post or moved row is rewritten, so unmerge restores
+    everything. Both must be roots, but `project_id` may have merged projects of
+    its own, so chains can be two or more levels deep. The same merge again
+    changes nothing. Runs inside the caller's transaction."""
+    row, kept = _row(conn, project_id), _row(conn, into)
+    if row is None or kept is None:
+        raise _not_found()
+    if into == project_id:
+        raise _invalid("into: must be another project")
+    _, merged_into, project_revision = row
+    if merged_into == into:
+        return
+    if merged_into is not None or kept[1] is not None:
+        raise _changed(conn)
+    if revision != project_revision:
+        raise _changed(conn)
+    conn.execute("UPDATE projects SET merged_into = ? WHERE id = ?", (into, project_id))
+    _touch(conn, project_id, now)
+    _touch(conn, into, now)
+    bump(conn)
+    _log(conn, "merge", project_id, other_id=into, old=kept[0], device=device, now=now)
+
+
+def _in_tree(conn: sqlite3.Connection, project_id: str, top: str) -> bool:
+    """Whether `top` is `project_id` or on its `merged_into` chain, as the table stands now."""
+    merged = dict(conn.execute("SELECT id, merged_into FROM projects").fetchall())
+    seen: set[str] = set()
+    while project_id is not None and project_id not in seen:
+        if project_id == top:
+            return True
+        seen.add(project_id)
+        project_id = merged.get(project_id)
+    return False
+
+
+def _fits(conn: sqlite3.Connection, name: str, kept_id: str) -> bool:
+    """A name the kept project can carry: its fold is no alias, or an alias in the kept tree."""
+    owner = _alias(conn, name_key(name))
+    return owner is None or _in_tree(conn, owner, kept_id)
+
+
+def unmerge(conn: sqlite3.Connection, project_id: str, revision: int, device: Optional[str], now: str) -> None:
+    """Undo `project_id`'s merge, splitting its whole subtree off the kept project
+    (chains can be two or more levels deep: C into B, then B into A; undoing B
+    takes C with it). A project not merged changes nothing. When the kept project's
+    name now belongs to the split-off tree (renamed to it while merged), it gets
+    the first of these whose fold is no alias (one is added) or an alias in its own
+    tree: its name at the latest merge, its first name, its id. So every root's
+    name folds to an alias of its own tree and no two roots share one. If none of
+    the three fits, it keeps its id as its name and a warning is logged. The
+    first name's fold is always its own alias, so that needs a first name shown
+    shorter than posted ("Café\nmore", shown "Café") whose shown fold another
+    tree holds, and an id whose fold differs from the first fold ("cafe-more",
+    with the accent dropped, or a suffixed or hashed id) and is also another
+    tree's alias (a project posted as "Cafe more", or renamed to it). Runs
+    inside the caller's transaction."""
+    row = _row(conn, project_id)
+    if row is None:
+        raise _not_found()
+    _, kept_id, project_revision = row
+    if kept_id is None:
+        return
+    if revision != project_revision:
+        raise _changed(conn)
+    kept_name = _row(conn, kept_id)[0]
+    conn.execute("UPDATE projects SET merged_into = NULL WHERE id = ?", (project_id,))
+    restored = None
+    if not _fits(conn, kept_name, kept_id):
+        logged = conn.execute(
+            """SELECT old FROM project_log WHERE kind = 'merge' AND project_id = ? AND other_id = ?
+               ORDER BY seq DESC LIMIT 1""", (project_id, kept_id)).fetchone()
+        first_name = conn.execute("SELECT first_name FROM projects WHERE id = ?", (kept_id,)).fetchone()[0]
+        candidates = [logged[0] if logged else None, shorten(first_name), kept_id]
+        restored = next((c for c in candidates if c and _fits(conn, c, kept_id)), None)
+        if restored is None:
+            # Only an id whose fold another tree took gets here; keep it all the same.
+            logger.warning("[mailbox] projects: no free name to give back after an unmerge")
+            restored = kept_id
+        if _alias(conn, name_key(restored)) is None:
+            conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)",
+                         (name_key(restored), kept_id))
+        conn.execute("UPDATE projects SET name = ? WHERE id = ?", (restored, kept_id))
+    _touch(conn, project_id, now)
+    _touch(conn, kept_id, now)
+    bump(conn)
+    _log(conn, "unmerge", project_id, other_id=kept_id,
+         old=kept_name if restored is not None else None, new=restored, device=device, now=now)
+
+
+# --- moving an open ask ---
+
+
+def move_request(body: Mapping) -> tuple[str, str]:
+    """POST /asks/{id}/move's body, exactly {"from", "to"}, as (from, to). 400
+    invalid request otherwise."""
+    details = []
+    if set(body) != {"from", "to"}:
+        details.append('body: exactly "from" and "to"')
+    for member in ("from", "to"):
+        if not (isinstance(body.get(member), str) and body[member]):
+            details.append(f"{member}: must be a project id")
+    if details:
+        raise _invalid(*details)
+    return body["from"], body["to"]
+
+
+def move(conn: sqlite3.Connection, item_id: str, from_id: str, to_id: str, device: Optional[str],
+         now: str) -> Optional[str]:
+    """Move an open ask from the project it is in now (`from_id`, its root) to the
+    root `to_id`. Returns the `moved` event's text (`to`'s name) for the caller to
+    append, or None when the ask is already in `to` (nothing is written). When
+    `to` is the posted name's own home (its alias, no merge followed), the moved row
+    goes; else it is set, also for a root the home is merged into, so the ask stays
+    where the owner put it after an unmerge. Only `ask_project`, the log and the revision change here: the caller
+    appends the event and stamps the item. Runs inside the caller's transaction.
+
+    404 unknown ask or `to`; 409 ask is closed; 409 project changed when `to` is
+    merged or the ask is no longer in `from_id` (the caller adds the item)."""
+    item = conn.execute("SELECT status, project_id FROM items WHERE id = ?", (item_id,)).fetchone()
+    target = _row(conn, to_id)
+    if item is None or target is None:
+        raise _not_found()
+    status, posted = item
+    if status != "open":
+        raise ProjectError(409, {"error": "ask is closed"})
+    if target[1] is not None:
+        raise _changed(conn)
+    idx = index(conn)
+    current = idx.project_id(posted, item_id)
+    if current == to_id:
+        return None
+    if current != from_id:
+        raise _changed(conn)
+    # Only the posted name's own home makes the row needless. A merged root is not
+    # enough: undoing that merge would take the ask away from where the owner put it.
+    if idx.home(posted) == to_id:
+        conn.execute("DELETE FROM ask_project WHERE item_id = ?", (item_id,))
+    else:
+        conn.execute("""INSERT INTO ask_project (item_id, project_id) VALUES (?, ?)
+                        ON CONFLICT(item_id) DO UPDATE SET project_id = excluded.project_id""", (item_id, to_id))
+    bump(conn)
+    _log(conn, "move", to_id, item_id=item_id, old=from_id, new=to_id, device=device, now=now)
+    return target[0]

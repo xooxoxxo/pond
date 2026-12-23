@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Callable, Optional
 from uuid import uuid4
 
-from mailbox import FEATURES, ask_about, capture, household, owner
+from mailbox import FEATURES, ask_about, capture, household, owner, projects
 from mailbox import docs as documents             # `docs` is the request member here
 from mailbox import requirements as req         # `requirements` is wire_item's flag
 from mailbox import ADMISSION_FEATURE
@@ -2109,6 +2109,54 @@ class Service:
     def owner_keys(self) -> list[OwnerKey]:
         """Every key, with expiry applied."""
         return [self._expired(k) for k in self.store.owner_keys()]
+
+    # --- projects (owner routes) ---
+
+    def projects_listing(self) -> dict:
+        """GET /projects."""
+        return self.store.project_listing()
+
+    def rename_project(self, project_id: str, revision: int, name: str, device: Optional[str]) -> dict:
+        """PATCH /projects/{id} {"name"} in one transaction; the listing after it.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            projects.rename(conn, project_id, revision, name, device, self._stamp())
+            return projects.listing(conn)
+
+    def not_same(self, project_id: str, revision: int, other_id: str, device: Optional[str]) -> dict:
+        """PATCH /projects/{id} {"notSame"} in one transaction; the listing after it.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            projects.not_same(conn, project_id, revision, other_id, device, self._stamp())
+            return projects.listing(conn)
+
+    def merge_projects(self, project_id: str, revision: int, into: str, device: Optional[str]) -> dict:
+        """POST /projects/{id}/merge in one transaction; the listing after it.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            projects.merge(conn, project_id, revision, into, device, self._stamp())
+            return projects.listing(conn)
+
+    def unmerge_project(self, project_id: str, revision: int, device: Optional[str]) -> dict:
+        """POST /projects/{id}/unmerge in one transaction; the listing after it.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            projects.unmerge(conn, project_id, revision, device, self._stamp())
+            return projects.listing(conn)
+
+    def move_ask(self, item_id: str, from_id: str, to_id: str, device: Optional[str], auth: Optional[str]) -> Item:
+        """POST /asks/{id}/move in one transaction: the moved row, a `moved` event by
+        the owner (its text `to`'s name; never an answer, so it wakes no one and
+        clears no wait), the item's `updated`, the log and the revision. Already in
+        `to`: nothing is written. No Telegram message is sent or edited. → the item.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            now = self._stamp()
+            text = projects.move(conn, item_id, from_id, to_id, device, now)
+            if text is not None:
+                self.store.append_event(item_id, "moved", "owner", text, auth=auth, at=now)
+                self.store.touch(item_id, now)
+        return self.store.get_item(item_id)
 
     def owner_for(self, secret: Optional[str]) -> Optional[OwnerKey]:
         """The approved key this secret belongs to, else None."""
