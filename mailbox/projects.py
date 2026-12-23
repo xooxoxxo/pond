@@ -431,7 +431,7 @@ def _changed(conn: sqlite3.Connection) -> ProjectError:
 
 def listing(conn: sqlite3.Connection) -> dict:
     """GET /projects: the revision, every project (merged ones too) by id with its
-    aliases and the open asks whose root it is, and the suggestions (none yet)."""
+    aliases and the open asks whose root it is, and the suggestions."""
     idx = index(conn)
     aliases: dict[str, list[str]] = {}
     for key, project_id in conn.execute("SELECT alias_key, project_id FROM project_aliases ORDER BY alias_key"):
@@ -443,14 +443,33 @@ def listing(conn: sqlite3.Connection) -> dict:
             open_asks[root] = open_asks.get(root, 0) + 1
     rows = conn.execute(
         "SELECT id, name, first_name, merged_into, revision FROM projects ORDER BY id").fetchall()
+    active = [(pid, name) for pid, name, _, merged_into, _ in rows if merged_into is None]
     return {
         "revision": idx.revision,
         "projects": [{"id": pid, "name": name, "firstName": first_name, "mergedInto": merged_into,
                       "revision": rev, "aliases": aliases.get(pid, []),
                       "open": 0 if merged_into is not None else open_asks.get(pid, 0)}
                      for pid, name, first_name, merged_into, rev in rows],
-        "suggestions": [],
+        "suggestions": suggestions(conn, active),
     }
+
+
+def suggestions(conn: sqlite3.Connection, active: list[tuple[str, str]]) -> list[dict]:
+    """Every pair of projects that are not merged (`active`, (id, name) sorted by id)
+    whose names look alike (`similar`) and that the owner has not marked as not the
+    same: {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, by pair."""
+    not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
+    found = []
+    for i, (a_id, a) in enumerate(active):
+        for b_id, b in active[i + 1:]:
+            pair = (a_id, b_id) if a_id < b_id else (b_id, a_id)
+            if pair in not_same:
+                continue
+            reason = similar(a, b)
+            if reason is not None:
+                found.append({"projects": list(pair), "reason": reason})
+    found.sort(key=lambda suggestion: suggestion["projects"])
+    return found
 
 
 def patch_request(body: Mapping) -> tuple[int, str, str]:

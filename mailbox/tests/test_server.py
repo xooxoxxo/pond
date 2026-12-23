@@ -337,8 +337,8 @@ def test_version_lists_features(server):
     assert FEATURES == ("answers", "blocking", "optional", "fileLinks", "corrections", "bugs",
                         "messages", "requirements", "longText", "sharedProgress", "askWarning",
                         "appendSteps", "ownerRevokeRequest", "ownerKeyDates", "fields", "brief",
-                        "longAnswers")
-    assert data["features"][-1] == "longAnswers"
+                        "longAnswers", "projects")
+    assert data["features"][-1] == "projects"
     assert "askAbout" not in data["features"]      # the test Pond has no Anthropic API key
 
 
@@ -2989,7 +2989,7 @@ def test_1_12_1_is_described():
     """1.12.1 (the quiet-card launch page) is a patch: protocol 5, schema 5, no new
     feature. 1.13.0, 1.14.0, 1.15.0, 1.15.1 and 1.15.2 came after: see test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-4] == "ownerKeyDates"
+    assert FEATURES[-5] == "ownerKeyDates"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.12.1\n", 1)[1].split("\n## ", 1)[0]
     for needle in ("style-src", "img-src data:", "`protocol` stays 5", "No migration"):
@@ -3030,7 +3030,7 @@ def test_1_11_0_is_still_described():
     """1.12.0, 1.12.1, 1.13.0, 1.14.0, 1.15.0, 1.15.1 and 1.15.2 came after: the version check is
     test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-5:-3] == ("ownerRevokeRequest", "ownerKeyDates")
+    assert FEATURES[-6:-4] == ("ownerRevokeRequest", "ownerKeyDates")
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.11.0\n", 1)[1].split("\n## ", 1)[0]
     for needle in ("`protocol` stays 5", "Schema 5", "`last_used`", "`owner_revoke_requests`",
@@ -3046,7 +3046,7 @@ def test_1_13_0_is_still_described():
     migration, one new feature name. 1.14.0, 1.15.0, 1.15.1 and 1.15.2 came after: see
     test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-3] == "fields"
+    assert FEATURES[-4] == "fields"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.13.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "`fields`", "1 to 20 rows", "40 characters",
@@ -3063,7 +3063,7 @@ def test_1_14_0_is_still_described():
     (`askAbout`). 1.15.0, 1.15.1 and 1.15.2 came after: see
     test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-2] == "brief" and "askAbout" not in FEATURES
+    assert FEATURES[-3] == "brief" and "askAbout" not in FEATURES
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.14.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "No new dependency", "`brief`", "8000 characters",
@@ -3083,7 +3083,7 @@ def test_1_17_0_mac_adoption_contract_is_still_documented():
     (schema 7), no new dependency; `macMigration` is listed only while a migration is armed."""
     from mailbox import FEATURES, PROTOCOL, VERSION, migrations
     assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.18.0", 5, 9)
-    assert FEATURES[-1] == "longAnswers" and "macMigration" not in FEATURES
+    assert FEATURES[-2] == "longAnswers" and "macMigration" not in FEATURES
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.17.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "schema 7", "No new dependency", "`macMigration`",
@@ -3104,7 +3104,7 @@ def test_1_16_0_is_still_described():
     FEATURES: `admission` and `managedInstall` are sent only where they apply. 1.17.0 came
     after: see test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import ADMISSION_FEATURE, FEATURES
-    assert FEATURES[-1] == "longAnswers" and ADMISSION_FEATURE == "admission"
+    assert FEATURES[-2] == "longAnswers" and ADMISSION_FEATURE == "admission"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.16.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "schema 6", "No new dependency", "legacy mode",
@@ -3134,7 +3134,7 @@ def test_1_15_1_is_still_described():
     must match whole. It was tagged but never published as an image. 1.15.2 came after:
     see test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-1] == "longAnswers"
+    assert FEATURES[-2] == "longAnswers"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.15.1\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "No new feature name", "No new dependency",
@@ -3149,7 +3149,7 @@ def test_1_15_0_is_still_described():
     1.15.1 and 1.15.2 came after: see test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
     from mailbox.answers import MAX_ANSWER_TEXT
-    assert FEATURES[-1] == "longAnswers" and MAX_ANSWER_TEXT == 8000
+    assert FEATURES[-2] == "longAnswers" and MAX_ANSWER_TEXT == 8000
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.15.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "No new dependency", "`longAnswers`",
@@ -3167,7 +3167,7 @@ def test_1_12_0_is_still_described():
     migration, no new feature name. 1.12.1 and 1.13.0 came after: see
     test_1_12_1_is_described and test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-4] == "ownerKeyDates"
+    assert FEATURES[-5] == "ownerKeyDates"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.12.0\n", 1)[1].split("\n## ", 1)[0]
     flat = " ".join(section.split())

@@ -944,6 +944,7 @@
       "fields",
       "brief",
       "longAnswers",
+      "projects",
       "docs"
      ]
     }
@@ -985,7 +986,8 @@
       "ownerKeyDates",
       "fields",
       "brief",
-      "longAnswers"
+      "longAnswers",
+      "projects"
      ]
     }
    }

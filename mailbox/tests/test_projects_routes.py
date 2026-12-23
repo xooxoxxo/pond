@@ -235,3 +235,21 @@ def test_legacy_needs_the_owner_key_and_logs_it(tmp_path):
         with srv.service.store._lock:
             logged = srv.service.store.conn.execute("SELECT device FROM project_log").fetchall()
         assert logged == [(key_id,)]
+
+
+def test_suggestions(pond):  # noqa: F811
+    for name in ("Café", "Cafe", "Acme", "Acme — Site, Shop", "C", "C++"):
+        _ask(pond, name)
+    assert [p["id"] for p in _listing(pond)["projects"]] == ["acme", "acme-site-shop", "c", "c-2", "cafe", "cafe-2"]
+    assert _listing(pond)["suggestions"] == [
+        {"projects": ["acme", "acme-site-shop"], "reason": "prefix"},
+        {"projects": ["cafe", "cafe-2"], "reason": "alike"},
+    ]
+    # Marked as not the same: never suggested again, from either side.
+    assert _patch(pond, "acme-site-shop", {"revision": 1, "notSame": "acme"})[0] == 200
+    assert _listing(pond)["suggestions"] == [{"projects": ["cafe", "cafe-2"], "reason": "alike"}]
+    # Merged: a merged project is never suggested.
+    code, body = call(pond.base_url, "/projects/cafe-2/merge", token="desktop", method="POST",
+                      body={"revision": 1, "into": "cafe"})
+    assert code == 200 and body["suggestions"] == [], body
+    assert _listing(pond)["suggestions"] == []

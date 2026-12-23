@@ -62,6 +62,7 @@ SHARED = (
     "wire/phone-setup-vectors.json",
     "wire/phone-acts-vectors.json",
     "wire/phone-errors-vectors.json",
+    "wire/projects-wire-vectors.json",
 )
 
 # Vector files only the Pond's own tests read. Hook has no canonical copy.

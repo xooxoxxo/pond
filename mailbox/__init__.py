@@ -26,6 +26,9 @@ FEATURES = (
     # Pond 1.15.0: an owner's answer text (free text, or the words on a pick) takes 8000
     # characters, as a message does (1000 before).
     "longAnswers",
+    # Pond 1.19.0: projects. GET /projects, PATCH /projects/{id}, POST /projects/{id}/merge
+    # and /unmerge, POST /asks/{id}/move, `projectRef` and `moved` events on asks.
+    "projects",
 )
 
 # Kept for 0.9.x Hooks and clients, which read it; new code reads VERSION.
