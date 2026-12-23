@@ -135,6 +135,26 @@ def test_ensure_reuses_an_alias_after_a_lost_race(service, monkeypatch):
     assert projects.allocate_id(conn, "acme") == "acme-2"
 
 
+def test_a_long_name_also_answers_to_its_shown_name(service):
+    """An old ask's name "Acme\nsecond line" is shown "Acme": "acme" becomes its alias
+    too, so a later "Acme" joins it rather than making a second project shown "Acme"."""
+    conn = service.store.conn
+    assert projects.ensure(conn, "Acme\nsecond line", NOW) == "acme-second-line"
+    conn.commit()
+    assert _aliases(conn) == [("acme", "acme-second-line"), ("acme-second-line", "acme-second-line")]
+    service.post("Acme", "Order beans")
+    assert [row[:3] for row in _projects(conn)] == [("acme-second-line", "Acme", "Acme\nsecond line")]
+    assert projects.revision(conn) == 1
+
+
+def test_a_taken_shown_name_is_left_to_its_project(service):
+    service.post("Acme", "Order beans")
+    conn = service.store.conn
+    assert projects.ensure(conn, "Acme\nsecond line", NOW) == "acme-second-line"
+    conn.commit()
+    assert _aliases(conn) == [("acme", "acme"), ("acme-second-line", "acme-second-line")]
+
+
 def test_schema_9_tables_exist_and_items_columns_are_unchanged(service):
     conn = service.store.conn
     names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}

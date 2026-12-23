@@ -302,3 +302,51 @@ def test_the_stored_name_is_the_planned_name(tmp_path):
         assert _projects(store.conn) == [(planned[0].id, planned[0].name, planned[0].first_name)]
     finally:
         store.close()
+
+
+@SCHEMAS
+def test_a_long_name_also_answers_to_its_shown_name(tmp_path, schema):
+    path = tmp_path / "pond.db"
+    _old(path, schema, [("Acme\nsecond line", _at(9))])
+    store = _open(path)
+    try:
+        assert _aliases(store.conn) == [("acme", "acme-second-line"), ("acme-second-line", "acme-second-line")]
+    finally:
+        store.close()
+
+
+@SCHEMAS
+def test_two_long_names_with_one_shown_name_both_start(tmp_path, schema):
+    """Both are shown "Acme"; the older one gets the "acme" alias, the other none,
+    and the start goes on (the pair is left to the suggestions)."""
+    path = tmp_path / "pond.db"
+    # Rows inserted newest first, so insertion order cannot be what decides.
+    _old(path, schema, [("Acme\nthird line", _at(10)), ("Acme\nsecond line", _at(9))])
+    store = _open(path)
+    try:
+        assert _projects(store.conn) == [("acme-second-line", "Acme", "Acme\nsecond line"),
+                                         ("acme-third-line", "Acme", "Acme\nthird line")]
+        assert _aliases(store.conn) == [("acme", "acme-second-line"), ("acme-second-line", "acme-second-line"),
+                                        ("acme-third-line", "acme-third-line")]
+    finally:
+        store.close()
+
+
+@SCHEMAS
+def test_a_shown_name_another_planned_project_folds_to_is_left_to_it(tmp_path, schema):
+    """"Acme\nsecond line" is older, but "acme" is the fold of the planned "Acme": that
+    project keeps it."""
+    path = tmp_path / "pond.db"
+    _old(path, schema, [("Acme", _at(10)), ("Acme\nsecond line", _at(9))])
+    store = _open(path)
+    try:
+        assert _aliases(store.conn) == [("acme", "acme"), ("acme-second-line", "acme-second-line")]
+    finally:
+        store.close()
+
+
+def test_plan_gives_a_free_shown_fold_once():
+    rows = [("Acme\nthird line", _at(10)), ("Acme\nsecond line", _at(9)), ("Leasekey\nx", _at(11))]
+    planned = projects.plan(rows, existing={"leasekey": "leasekey"}, taken={"leasekey"})
+    assert [(p.id, p.short_key) for p in planned] == [
+        ("acme-second-line", "acme"), ("acme-third-line", None), ("leasekey-x", None)]

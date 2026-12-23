@@ -48,14 +48,27 @@ def allocate_id(conn: sqlite3.Connection, key: str) -> str:
         "SELECT 1 FROM projects WHERE id = ?", (candidate,)).fetchone() is not None)
 
 
-def _insert(conn: sqlite3.Connection, project_id: str, key: str, name: str, first_name: str, now: str) -> None:
-    """A new project at revision 1 (`name` already shortened), and its alias. No bump, no commit."""
+def _insert(conn: sqlite3.Connection, project_id: str, key: str, name: str, first_name: str, now: str,
+            short_key: Optional[str] = None) -> None:
+    """A new project at revision 1 (`name` already shortened), and its alias; also
+    `short_key` (the shown name's fold, already checked free) when given. No bump, no commit."""
     conn.execute(
         """INSERT INTO projects (id, name, first_name, merged_into, revision, created, updated)
            VALUES (?, ?, ?, NULL, 1, ?, ?)""",
         (project_id, name, first_name, now, now),
     )
     conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (key, project_id))
+    if short_key is not None:
+        conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (short_key, project_id))
+
+
+def _short_key(key: str, name: str) -> Optional[str]:
+    """The fold of the shown name `name` when it differs from `key` (a name of more than
+    one line, or one cut short), else None. That fold becomes an alias too when it is
+    free, so a later post of the shown name joins this project rather than making a
+    second one shown the same."""
+    short = name_key(name)
+    return short if short not in ("", key) else None
 
 
 def _alias(conn: sqlite3.Connection, key: str) -> Optional[str]:
@@ -75,9 +88,13 @@ def ensure(conn: sqlite3.Connection, raw: Optional[str], now: str) -> Optional[s
     if found is not None:
         return found
     project_id = allocate_id(conn, key)
+    name = shorten(raw)
+    short_key = _short_key(key, name)
+    if short_key is not None and _alias(conn, short_key) is not None:
+        short_key = None  # taken: the two projects show up as a suggestion
     conn.execute("SAVEPOINT project_ensure")
     try:
-        _insert(conn, project_id, key, shorten(raw), raw, now)
+        _insert(conn, project_id, key, name, raw, now, short_key)
     except sqlite3.IntegrityError:
         conn.execute("ROLLBACK TO project_ensure")
         conn.execute("RELEASE project_ensure")
@@ -94,12 +111,14 @@ def ensure(conn: sqlite3.Connection, raw: Optional[str], now: str) -> Optional[s
 @dataclass
 class Planned:
     """A project the backfill would make: its folded name, id, shown name and
-    first_name, and every spelling with its count (the shown one first)."""
+    first_name, and every spelling with its count (the shown one first). `short_key`
+    is the shown name's fold when it differs from `key` and is free, else None."""
     key: str
     id: str
     name: str
     first_name: str
     spellings: list[tuple[str, int]]
+    short_key: Optional[str] = None
 
 
 _OLDEST = datetime.min.replace(tzinfo=timezone.utc)
@@ -120,7 +139,9 @@ def plan(rows: Iterable[tuple[Optional[str], str]], existing: Mapping[str, str],
     """The projects to make for (raw_name, created_iso) rows: one per folded name with
     no alias in `existing`, oldest first, so the older name keeps the bare key. The
     shown spelling has the most rows; on a tie, the one whose latest row is newest.
-    Ids are allocated against `taken` and against each other. No database access."""
+    Ids are allocated against `taken` and against each other. A shown name's fold
+    (`short_key`) is free when no alias in `existing`, no planned project's folded name
+    and no older planned project's `short_key` has it. No database access."""
     groups: dict[str, dict[str, list]] = {}  # key -> spelling -> [count, latest]
     earliest: dict[str, datetime] = {}
     for raw, created in rows:
@@ -135,14 +156,21 @@ def plan(rows: Iterable[tuple[Optional[str], str]], existing: Mapping[str, str],
         spelling[1] = max(spelling[1], when)
         earliest[key] = min(earliest.get(key, when), when)
     used = set(taken)
+    claimed = set(existing) | set(groups)
     planned = []
     for key in sorted(groups, key=lambda k: (earliest[k], k)):
         ranked = sorted(groups[key].items(), key=lambda item: (-item[1][0], -item[1][1].timestamp(), item[0]))
         shown = ranked[0][0]
         project_id = _free_id(key, used.__contains__)
         used.add(project_id)
-        planned.append(Planned(key=key, id=project_id, name=shorten(shown), first_name=shown,
-                               spellings=[(raw, stats[0]) for raw, stats in ranked]))
+        name = shorten(shown)
+        short_key = _short_key(key, name)
+        if short_key in claimed:
+            short_key = None  # taken: the two projects show up as a suggestion
+        elif short_key is not None:
+            claimed.add(short_key)
+        planned.append(Planned(key=key, id=project_id, name=name, first_name=shown,
+                               spellings=[(raw, stats[0]) for raw, stats in ranked], short_key=short_key))
     return planned
 
 
@@ -174,7 +202,7 @@ def backfill(conn: sqlite3.Connection) -> int:
     made = plan(rows, existing, taken)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for project in made:
-        _insert(conn, project.id, project.key, project.name, project.first_name, now)
+        _insert(conn, project.id, project.key, project.name, project.first_name, now, project.short_key)
     if made:
         bump(conn)
         logger.info("[mailbox] migrate: made %d projects from posted names", len(made))
@@ -305,6 +333,11 @@ class Index:
             key = self._unknown(posted)
             if key is None:
                 return None
+            # The fallback id is the fold's base slug, which can equal a real project's id
+            # (posted "Café" when "Cafe" holds "cafe"). That happens only when an older
+            # Pond wrote the ask while this one ran, after the backfill. Acceptable: the
+            # ask still answers with its own posted name, and the next start's backfill
+            # gives the fold its own project and alias, so the overlap is short-lived.
             return {"id": base_slug(key), "name": posted, "firstName": posted, "home": posted}
         root = self._root(home)
         name, first_name, _ = self._projects[root]
@@ -322,7 +355,7 @@ class Index:
             return self._root(home)
         if posted is None or name_key(posted) == "":
             return None
-        return base_slug(name_key(posted))
+        return base_slug(name_key(posted))  # may equal a real id; see the comment in `ref`
 
     def known(self, text: Optional[str]) -> Optional[str]:
         """The root id a filter names: a posted name's alias, else a project's name now. None if neither."""
