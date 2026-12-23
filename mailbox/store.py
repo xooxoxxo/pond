@@ -354,15 +354,7 @@ class Store:
 
     def project_index(self) -> "projects.Index":
         """The projects as they stand now, read once under the lock (one per request)."""
-        with self._lock:
-            idx = projects.index(self.conn)
-        read = idx._spellings
-
-        def spellings():
-            with self._lock:
-                return read()
-        idx._spellings = spellings
-        return idx
+        return projects.index(self.conn, lock=self._lock)
 
     # The kind filter of list_items: a bug has a bugs row, an ask has none.
     _KINDS = {

@@ -7,6 +7,7 @@ alias primary key is the second guard.
 import logging
 import sqlite3
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
@@ -182,6 +183,10 @@ class Index:
         self._spellings = spellings
         self._names: Optional[dict[str, set[str]]] = None
         self._warned = False
+        # A project's name now, folded: the board filter finds a renamed project by it.
+        self._by_name: dict[str, str] = {}
+        for pid, (name, _, _) in self._projects.items():
+            self._by_name.setdefault(name_key(name), pid)
 
     def _root(self, project_id: str) -> str:
         """Follow `merged_into` to the project that is not merged (a loop stops where it closes)."""
@@ -247,15 +252,11 @@ class Index:
             return self._root(home)
         if text is None:
             return None
-        key = name_key(text)
-        for pid, (name, _, _) in self._projects.items():
-            if name_key(name) == key:
-                return self._root(pid)
-        return None
+        found = self._by_name.get(name_key(text))
+        return None if found is None else self._root(found)
 
     def names_of(self, project_id: str) -> set[str]:
-        """Every posted spelling whose root is `project_id` (read on first call, under the
-        lock `index` ran under)."""
+        """Every spelling posted on the board whose root is `project_id` (read on first call)."""
         if self._names is None:
             self._names = {}
             for raw in (self._spellings() if self._spellings else ()):
@@ -267,14 +268,19 @@ class Index:
         return set(self._names.get(project_id, ()))
 
 
-def index(conn: sqlite3.Connection) -> Index:
+def index(conn: sqlite3.Connection, lock: Optional[AbstractContextManager] = None) -> Index:
     """An Index of every project, alias and moved ask. `names_of` reads the posted
-    spellings from `conn` on first use, so call it under the same lock."""
-    return Index(
-        conn.execute("SELECT id, name, first_name, merged_into FROM projects").fetchall(),
-        dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall()),
-        dict(conn.execute("SELECT item_id, project_id FROM ask_project").fetchall()),
-        revision(conn),
-        spellings=lambda: [row[0] for row in conn.execute(
-            "SELECT DISTINCT project FROM posts UNION SELECT DISTINCT project_id FROM items")],
-    )
+    board spellings from `conn` on first use, under `lock` when one is given (else
+    the caller must still hold the lock it built the index under)."""
+    def spellings() -> list[Optional[str]]:
+        with lock if lock is not None else nullcontext():
+            return [row[0] for row in conn.execute("SELECT DISTINCT project FROM posts")]
+
+    with lock if lock is not None else nullcontext():
+        return Index(
+            conn.execute("SELECT id, name, first_name, merged_into FROM projects").fetchall(),
+            dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall()),
+            dict(conn.execute("SELECT item_id, project_id FROM ask_project").fetchall()),
+            revision(conn),
+            spellings=spellings,
+        )
