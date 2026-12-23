@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from mailbox.project_keys import base_slug, name_key, shorten, similar
+from mailbox.revisions import check_note
 
 logger = logging.getLogger("mailbox")
 
@@ -396,3 +397,135 @@ def index(conn: sqlite3.Connection, lock: Optional[AbstractContextManager] = Non
             revision(conn),
             spellings=spellings,
         )
+
+
+# --- owner routes: list, rename, not the same ---
+
+NAME_LIMIT = 60
+
+
+class ProjectError(Exception):
+    """An owner route's refusal: the HTTP status and the JSON body to answer with."""
+
+    def __init__(self, status: int, body: dict):
+        super().__init__(body.get("error"))
+        self.status = status
+        self.body = body
+
+
+def _not_found() -> ProjectError:
+    return ProjectError(404, {"error": "not found"})
+
+
+def _changed(conn: sqlite3.Connection) -> ProjectError:
+    return ProjectError(409, {"error": "project changed", "projects": listing(conn)})
+
+
+def listing(conn: sqlite3.Connection) -> dict:
+    """GET /projects: the revision, every project (merged ones too) by id with its
+    aliases and the open asks whose root it is, and the suggestions (none yet)."""
+    idx = index(conn)
+    aliases: dict[str, list[str]] = {}
+    for key, project_id in conn.execute("SELECT alias_key, project_id FROM project_aliases ORDER BY alias_key"):
+        aliases.setdefault(project_id, []).append(key)
+    open_asks: dict[str, int] = {}
+    for item_id, posted in conn.execute("SELECT id, project_id FROM items WHERE status = 'open'"):
+        root = idx.project_id(posted, item_id)
+        if root is not None:
+            open_asks[root] = open_asks.get(root, 0) + 1
+    rows = conn.execute(
+        "SELECT id, name, first_name, merged_into, revision FROM projects ORDER BY id").fetchall()
+    return {
+        "revision": idx.revision,
+        "projects": [{"id": pid, "name": name, "firstName": first_name, "mergedInto": merged_into,
+                      "revision": rev, "aliases": aliases.get(pid, []),
+                      "open": 0 if merged_into is not None else open_asks.get(pid, 0)}
+                     for pid, name, first_name, merged_into, rev in rows],
+        "suggestions": [],
+    }
+
+
+def patch_request(body: Mapping) -> tuple[int, str, str]:
+    """PATCH /projects/{id}'s body, exactly {"revision", "name"} or {"revision",
+    "notSame"}, as (revision, "name" | "notSame", value). The name itself is
+    checked by `rename`. 400 invalid request otherwise."""
+    details = []
+    members = set(body)
+    if members not in ({"revision", "name"}, {"revision", "notSame"}):
+        details.append('body: exactly "revision" and one of "name" or "notSame"')
+    if type(body.get("revision")) is not int:
+        details.append("revision: must be an integer")
+    if "notSame" in body and not (isinstance(body["notSame"], str) and body["notSame"]):
+        details.append("notSame: must be a project id")
+    if details:
+        raise ProjectError(400, {"error": "invalid request", "details": details})
+    member = "name" if "name" in body else "notSame"
+    return body["revision"], member, body[member]
+
+
+def _row(conn: sqlite3.Connection, project_id: str) -> Optional[tuple[str, Optional[str], int]]:
+    """(name, merged_into, revision) of a project, or None."""
+    return conn.execute("SELECT name, merged_into, revision FROM projects WHERE id = ?", (project_id,)).fetchone()
+
+
+def _touch(conn: sqlite3.Connection, project_id: str, now: str) -> None:
+    conn.execute("UPDATE projects SET revision = revision + 1, updated = ? WHERE id = ?", (now, project_id))
+
+
+def _log(conn: sqlite3.Connection, kind: str, project_id: str, *, other_id: Optional[str] = None,
+         old: Optional[str] = None, new: Optional[str] = None, device: Optional[str], now: str) -> None:
+    conn.execute("INSERT INTO project_log (kind, project_id, other_id, old, new, at, device) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 (kind, project_id, other_id, old, new, now, device))
+
+
+def rename(conn: sqlite3.Connection, project_id: str, revision: int, name: str, device: Optional[str],
+           now: str) -> None:
+    """Give a project that is not merged a new name. The same name again changes
+    nothing; a name whose alias belongs to another tree is in use; a new folded
+    name becomes an alias. Runs inside the caller's transaction."""
+    row = _row(conn, project_id)
+    if row is None:
+        raise _not_found()
+    details = check_note("name", name, NAME_LIMIT)
+    if details:
+        raise ProjectError(400, {"error": "invalid name", "details": details})
+    current, merged_into, project_revision = row
+    if merged_into is not None:
+        raise _changed(conn)
+    key = name_key(name)
+    owner = _alias(conn, key)
+    if owner is not None:
+        idx = index(conn)
+        if idx._root(owner) != project_id:
+            raise ProjectError(409, {"error": "name in use", "project": idx._root(owner)})
+    if name == current:
+        return
+    if revision != project_revision:
+        raise _changed(conn)
+    conn.execute("UPDATE projects SET name = ? WHERE id = ?", (name, project_id))
+    _touch(conn, project_id, now)
+    if owner is None:
+        conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (key, project_id))
+    bump(conn)
+    _log(conn, "rename", project_id, old=current, new=name, device=device, now=now)
+
+
+def not_same(conn: sqlite3.Connection, project_id: str, revision: int, other_id: str, device: Optional[str],
+             now: str) -> None:
+    """Record that two projects are not the same, so they are never suggested
+    together. The pair again changes nothing. Runs inside the caller's transaction."""
+    row = _row(conn, project_id)
+    if row is None or _row(conn, other_id) is None:
+        raise _not_found()
+    if other_id == project_id:
+        raise ProjectError(400, {"error": "invalid request", "details": ["notSame: must be another project"]})
+    a, b = sorted((project_id, other_id))
+    if conn.execute("SELECT 1 FROM project_not_same WHERE a = ? AND b = ?", (a, b)).fetchone():
+        return
+    if revision != row[2]:
+        raise _changed(conn)
+    conn.execute("INSERT INTO project_not_same (a, b, at) VALUES (?, ?, ?)", (a, b, now))
+    _touch(conn, project_id, now)
+    _touch(conn, other_id, now)
+    bump(conn)
+    _log(conn, "not-same", project_id, other_id=other_id, device=device, now=now)

@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlparse
 
 from mailbox import board_http
 from mailbox import PROTOCOL, VERSION, owner
-from mailbox import link_page, maintenance
+from mailbox import link_page, maintenance, projects
 from mailbox.admission import AdmissionError
 from mailbox.ask_about import Answerer
 from mailbox.clock import describe_zone, household_zone
@@ -81,7 +81,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
     # --- routing ---
 
     def do_GET(self) -> None:
-        """GET /health, /version, /asks, /asks/{id}, /asks/{id}/docs/{sha256}, /events."""
+        """GET /health, /version, /asks, /asks/{id}, /asks/{id}/docs/{sha256}, /events, /projects."""
         self._responded = False
         self._project_index = None
         try:
@@ -97,6 +97,15 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         self._project_index = None
         try:
             self._route_post()
+        except Exception as exc:                       # noqa: BLE001 — see _fail
+            self._fail(exc)
+
+    def do_PATCH(self) -> None:
+        """PATCH /projects/{id}."""
+        self._responded = False
+        self._project_index = None
+        try:
+            self._route_patch()
         except Exception as exc:                       # noqa: BLE001 — see _fail
             self._fail(exc)
 
@@ -145,6 +154,8 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             self.do_get_doc(parts[2], parts[4])
         elif parts == ["", "events"]:
             self.do_get_events()
+        elif parts == ["", "projects"]:
+            self.do_list_projects()
         elif parts == ["", "owner"]:
             self.do_get_owner()
         elif len(parts) == 4 and parts[0] == "" and parts[1] == "owner" and parts[2] == "enroll" and parts[3]:
@@ -223,6 +234,17 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         else:
             self.send_json({"error": "not found"}, 404)
 
+    def _route_patch(self) -> None:
+        """Dispatch a PATCH."""
+        if self.server.fenced:
+            return self.send_json({"error": "maintenance"}, 503)
+        parts = urlparse(self.path).path.split("/")
+        self._authorize_path(self.command, parts)
+        if len(parts) == 3 and parts[0] == "" and parts[1] == "projects" and parts[2]:
+            self.do_patch_project(parts[2])
+        else:
+            self.send_json({"error": "not found"}, 404)
+
     # --- helpers ---
 
     def _authorize_path(self, method, parts):
@@ -244,6 +266,10 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         if route == ["notify"] or route[:1] == ["owner"]:
             raise AdmissionError(403, "credential unavailable for this route")
         if method == "GET" and route in (["version"], ["events"]):
+            return
+        if route[:1] == ["projects"]:
+            if is_agent:
+                raise AdmissionError(403, "approved device required")
             return
         if route == ["asks"]:
             return
@@ -1089,6 +1115,42 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             logger.warning("[mailbox] POST /notify failed: %s", type(exc).__name__)
             return self.send_json({"error": "telegram send failed"}, 502)
         return self.send_json({"id": notification.id, "deduped": deduped}, 200 if deduped else 201)
+
+    def do_list_projects(self) -> None:
+        """GET /projects — every project, its aliases and open asks, and suggestions.
+        A device or the Pond token; never an agent's own key (_authorize_path)."""
+        if not self.check_auth():
+            return self.send_json({"error": "unauthorized"}, 401)
+        self.send_json(self.server.service.projects_listing(), 200)
+
+    def do_patch_project(self, project_id: str) -> None:
+        """PATCH /projects/{id} {"revision", "name"} or {"revision", "notSame"},
+        owner always — 200 with the listing after the change; the refusals are
+        projects.ProjectError's."""
+        if not self.check_auth():
+            return self.send_json({"error": "unauthorized"}, 401)
+        if self._owner(always=True) is None:
+            return
+        body = self._json_body()
+        if body is None:
+            return
+        if self.principal:
+            device = self.principal["id"]
+        else:
+            by = self.server.service.owner_for(self._owner_secret())
+            if by is None:                              # revoked since the check
+                return self.send_json({"error": "unknown owner key"}, 403)
+            device = by.id
+        service = self.server.service
+        try:
+            revision, member, value = projects.patch_request(body)
+            if member == "name":
+                result = service.rename_project(project_id, revision, value, device)
+            else:
+                result = service.not_same(project_id, revision, value, device)
+        except projects.ProjectError as exc:
+            return self.send_json(exc.body, exc.status)
+        self.send_json(result, 200)
 
     def do_get_events(self) -> None:
         """GET /events — read events after seq."""

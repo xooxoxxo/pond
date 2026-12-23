@@ -356,6 +356,24 @@ class Store:
         """The projects as they stand now, read once under the lock (one per request)."""
         return projects.index(self.conn, lock=self._lock)
 
+    def project_listing(self) -> dict:
+        """GET /projects, read under the lock."""
+        with self._lock:
+            return projects.listing(self.conn)
+
+    @contextmanager
+    def project_transaction(self):
+        """One owner change to the projects: BEGIN IMMEDIATE under the lock, the
+        connection yielded, committed on success and rolled back on any error."""
+        with self._lock:
+            try:
+                self.conn.execute("BEGIN IMMEDIATE")
+                yield self.conn
+                self.conn.commit()
+            except BaseException:
+                self.conn.rollback()
+                raise
+
     # The kind filter of list_items: a bug has a bugs row, an ask has none.
     _KINDS = {
         None: "",
