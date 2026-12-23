@@ -423,8 +423,10 @@ class Service:
         # decides retry/rollback — nothing has been written to the store yet.
         response = {}
         if self.telegram.enabled:
-            text = (TelegramClient.render_alert(project, ask, instructable) if self.telegram_mode == "alert"
-                    else TelegramClient.render_ask_message(project, ask, why, cmd, link, instructable))
+            # The project may not exist yet (insert_ask makes it): then the posted name is shown.
+            shown = self._project_name(project)
+            text = (TelegramClient.render_alert(shown, ask, instructable) if self.telegram_mode == "alert"
+                    else TelegramClient.render_ask_message(shown, ask, why, cmd, link, instructable))
             # A new ask has nothing finished yet: Done waits when it has requirements.
             keyboard = (TelegramClient.alert_keyboard(item_id, self.open_base) if self.telegram_mode == "alert"
                         else self.telegram.ask_keyboard(item_id, self.open_base, instructable,
@@ -944,12 +946,13 @@ class Service:
                                        type(exc).__name__)
                         self.store.append_event(item.id, "edit_failed", "daemon", str(exc))
             steps = body.get("steps") or []
+            name = self._project_name(item.project_id, item.id)
             if alert:
-                text = TelegramClient.render_alert(item.project_id or "", item.title, body) + "\nSteps added"
+                text = TelegramClient.render_alert(name, item.title, body) + "\nSteps added"
                 keyboard = TelegramClient.alert_keyboard(item.id, self.open_base)
             else:
                 text = TelegramClient.render_appended(
-                    item.project_id or "", item.title, len(steps) - first_new + 1, revision.reason,
+                    name, item.title, len(steps) - first_new + 1, revision.reason,
                     list(enumerate(steps[first_new - 1:], first_new)))
                 if pending:
                     text += "\nCorrected: review in Hook"
@@ -1063,13 +1066,14 @@ class Service:
             _, body = self.in_force(item.id)
         else:
             body = json.loads(found.body)
+        name = self._project_name(item.project_id, item.id)
         if first_shown is not None and found is not None:
             steps = body.get("steps") or []
             return TelegramClient.render_appended(
-                item.project_id or "", item.title, len(steps) - first_shown + 1, found.reason,
+                name, item.title, len(steps) - first_shown + 1, found.reason,
                 list(enumerate(steps[first_shown - 1:], first_shown))), body
         payload = json.loads(item.payload)
-        return TelegramClient.render_ask_message(item.project_id or "", item.title, payload.get("why"),
+        return TelegramClient.render_ask_message(name, item.title, payload.get("why"),
                                                  payload.get("cmd"), payload.get("link"), body), body
 
     def _announce_correction(self, item: Item, previous: Revision, revision: Revision, summary: dict) -> None:
@@ -1100,10 +1104,11 @@ class Service:
                             raise
                 quiet = (datetime.fromisoformat(revision.at) - datetime.fromisoformat(previous.at)).total_seconds() \
                     < QUIET_CORRECTION_S
+                name = self._project_name(item.project_id, item.id)
                 response = self.telegram.send_message(
                     chat_id,
-                    (TelegramClient.render_alert(item.project_id or "", item.title, body) + "\nCorrected: review in Hook"
-                     if alert else TelegramClient.render_corrected(item.project_id or "", item.title, revision.rev, revision.reason, summary)),
+                    (TelegramClient.render_alert(name, item.title, body) + "\nCorrected: review in Hook"
+                     if alert else TelegramClient.render_corrected(name, item.title, revision.rev, revision.reason, summary)),
                     reply_markup=(TelegramClient.alert_keyboard(item.id, self.open_base) if alert
                                   else TelegramClient.pending_keyboard(item.id, self.open_base)),
                     disable_notification=quiet, reply_to=message_id,
@@ -1177,6 +1182,11 @@ class Service:
         current = self.store.current_revision(item_id)
         return current is not None and current.rev > self.store.accepted_rev(item_id)
 
+    def _project_name(self, posted: Optional[str], item_id: Optional[str] = None) -> str:
+        """The project name a Telegram message shows now: the moved, aliased or
+        merged-into project's name, else the posted text ("" for none)."""
+        return self.store.project_index().shown(posted, item_id) or ""
+
     def _render_open(self, item: Item, *, whole: bool = False) -> tuple[str, dict[str, Any]]:
         """The open ask's message text and keyboard, from the version in force; while
         a correction waits for review, a "Corrected: review in Hook" line and the
@@ -1185,14 +1195,15 @@ class Service:
         `whole` (a fresh message, which shows the whole ask)."""
         payload = json.loads(item.payload)
         _, body = self.in_force(item.id)
+        name = self._project_name(item.project_id, item.id)
         first_shown = None if whole or self.telegram_mode == "alert" else self._message_view(item)[3]
         if self.telegram_mode == "alert":
-            text = TelegramClient.render_alert(item.project_id or "", item.title, body)
+            text = TelegramClient.render_alert(name, item.title, body)
         elif first_shown is not None:
             text = self._message_text(item, self._message_view(item)[2], first_shown)[0]
         else:
             text = TelegramClient.render_ask_message(
-                item.project_id or "", item.title, payload.get("why"), payload.get("cmd"), payload.get("link"), body)
+                name, item.title, payload.get("why"), payload.get("cmd"), payload.get("link"), body)
         if self._pending(item.id):
             text += "\nCorrected: review in Hook"
         return text, self._keyboard(item, whole=whole)
@@ -1670,7 +1681,8 @@ class Service:
             if tg_message_id:
                 if self.telegram_mode == "alert":
                     _, body = self.in_force(item.id)
-                    resolved_text = (TelegramClient.render_alert(item.project_id or "", item.title, body)
+                    name = self._project_name(item.project_id, item.id)
+                    resolved_text = (TelegramClient.render_alert(name, item.title, body)
                                      + ("\nDone" if verdict == "done" else "\nSkipped"))
                 else:
                     resolved_text = TelegramClient.render_resolved_message(item.title, verdict, note)
