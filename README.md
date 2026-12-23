@@ -144,6 +144,15 @@ it is on. While it is off, an ask posted with documents can still be corrected a
 added to as long as it keeps only the documents it holds. Turning it off keeps every
 document already stored.
 
+`docker compose exec -T mailbox python3 -m mailbox.admin projects rehearse [--db PATH]`
+shows what the update to projects will do, and writes nothing. Before the update,
+make a backup, then run it from the new version on a copy of the database. It prints
+how many names were posted and how many projects there will be, which names join
+into one project and the spelling it shows, which names are shortened, and pairs
+that look alike (suggested, never joined by themselves). Without `--db` it reads
+`$MAILBOX_DATA_DIR/mailbox.db`. On a database already updated it lists the stored
+projects that have more than one spelling.
+
 ## API
 
 Native clients send their device or agent credential in the Authorization

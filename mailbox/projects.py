@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from mailbox.project_keys import base_slug, name_key, shorten
+from mailbox.project_keys import base_slug, name_key, shorten, similar
 
 logger = logging.getLogger("mailbox")
 
@@ -146,16 +146,29 @@ def plan(rows: Iterable[tuple[Optional[str], str]], existing: Mapping[str, str],
     return planned
 
 
-def backfill(conn: sqlite3.Connection) -> int:
-    """Make the project for every name in items and posts that has no alias yet, and
-    bump the revision once if any was made. Runs inside the caller's transaction."""
+def _has_table(conn: sqlite3.Connection, name: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def gather_rows(conn: sqlite3.Connection) -> list[tuple[Optional[str], Optional[str]]]:
+    """Every posted name as (raw_name, created_iso): the asks' and, when the database
+    has a `posts` table (schema 8 on), the board posts' (their float times as ISO)."""
     rows = list(conn.execute("SELECT project_id, created FROM items").fetchall())
+    if not _has_table(conn, "posts"):
+        return rows
     for project, created_at in conn.execute("SELECT project, created_at FROM posts"):
         try:
             created = datetime.fromtimestamp(created_at, timezone.utc).isoformat(timespec="seconds")
         except (TypeError, ValueError, OverflowError, OSError):
             created = None
         rows.append((project, created))
+    return rows
+
+
+def backfill(conn: sqlite3.Connection) -> int:
+    """Make the project for every name in items and posts that has no alias yet, and
+    bump the revision once if any was made. Runs inside the caller's transaction."""
+    rows = gather_rows(conn)
     existing = dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall())
     taken = {row[0] for row in conn.execute("SELECT id FROM projects")}
     made = plan(rows, existing, taken)
@@ -166,6 +179,61 @@ def backfill(conn: sqlite3.Connection) -> int:
         bump(conn)
         logger.info("[mailbox] migrate: made %d projects from posted names", len(made))
     return len(made)
+
+
+def rehearse(conn: sqlite3.Connection) -> list[str]:
+    """What the backfill would do, as the lines `admin projects rehearse` prints. Only
+    reads: on a schema 9 database the stored projects count too, and their joins are
+    the spellings posted under each one's aliases."""
+    rows = gather_rows(conn)
+    stored = _has_table(conn, "projects")
+    existing: dict[str, str] = {}
+    taken: set[str] = set()
+    shown: list[tuple[str, str]] = []  # (id, name) of every project after the update
+    joined: list[tuple[str, str, list[tuple[str, int]]]] = []
+    not_same: set[tuple[str, str]] = set()
+    if stored:
+        existing = dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall())
+        taken = {row[0] for row in conn.execute("SELECT id FROM projects")}
+        not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
+        idx = index(conn)
+        shown = conn.execute("SELECT id, name FROM projects WHERE merged_into IS NULL ORDER BY id").fetchall()
+        counts: dict[str, dict[str, int]] = {}
+        for raw, _ in rows:
+            if raw is None or name_key(raw) not in existing:
+                continue
+            spelled = counts.setdefault(idx.project_id(raw), {})
+            spelled[raw] = spelled.get(raw, 0) + 1
+        for project_id in sorted(counts):
+            if len(counts[project_id]) > 1:
+                ranked = sorted(counts[project_id].items(), key=lambda item: (-item[1], item[0]))
+                joined.append((project_id, idx.shown(ranked[0][0]), ranked))
+    planned = plan(rows, existing, taken)
+    shown += [(project.id, project.name) for project in planned]
+    joined += [(p.id, p.name, p.spellings) for p in planned if len(p.spellings) > 1]
+    joined.sort(key=lambda entry: entry[0])
+    names = {raw for raw, _ in rows if raw is not None and name_key(raw) != ""}
+
+    def quoted(spellings: list[tuple[str, int]]) -> str:
+        return ", ".join(f'"{raw}" ({count})' for raw, count in spellings)
+
+    lines = [f"Names: {len(names)}. Projects after the update: {len(shown)}.", "Joined:"]
+    lines += [f'  {pid}: shown "{name}"; from {quoted(spellings)}' for pid, name, spellings in joined] or ["  none"]
+    lines.append("Shortened:")
+    lines += [f'  {p.id}: shown "{p.name}"' for p in sorted(planned, key=lambda p: p.id)
+              if p.name != p.first_name] or ["  none"]
+    lines.append("Suggested, never automatic:")
+    suggested = []
+    for i, (a_id, a) in enumerate(shown):
+        for b_id, b in shown[i + 1:]:
+            if tuple(sorted((a_id, b_id))) in not_same:
+                continue
+            reason = similar(a, b)
+            if reason is not None:
+                first, second = sorted((a, b), key=lambda name: (len(name), name))
+                suggested.append(f'  "{first}" and "{second}" ({reason})')
+    lines += sorted(suggested) or ["  none"]
+    return lines
 
 
 class Index:
