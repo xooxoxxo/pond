@@ -529,3 +529,93 @@ def not_same(conn: sqlite3.Connection, project_id: str, revision: int, other_id:
     _touch(conn, other_id, now)
     bump(conn)
     _log(conn, "not-same", project_id, other_id=other_id, device=device, now=now)
+
+
+def _invalid(*details: str) -> ProjectError:
+    return ProjectError(400, {"error": "invalid request", "details": list(details)})
+
+
+def merge_request(body: Mapping) -> tuple[int, str]:
+    """POST /projects/{id}/merge's body, exactly {"revision", "into"}, as
+    (revision, into). 400 invalid request otherwise."""
+    details = []
+    if set(body) != {"revision", "into"}:
+        details.append('body: exactly "revision" and "into"')
+    if type(body.get("revision")) is not int:
+        details.append("revision: must be an integer")
+    if not (isinstance(body.get("into"), str) and body["into"]):
+        details.append("into: must be a project id")
+    if details:
+        raise _invalid(*details)
+    return body["revision"], body["into"]
+
+
+def unmerge_request(body: Mapping) -> int:
+    """POST /projects/{id}/unmerge's body, exactly {"revision"}. 400 invalid request otherwise."""
+    details = []
+    if set(body) != {"revision"}:
+        details.append('body: exactly "revision"')
+    if type(body.get("revision")) is not int:
+        details.append("revision: must be an integer")
+    if details:
+        raise _invalid(*details)
+    return body["revision"]
+
+
+def merge(conn: sqlite3.Connection, project_id: str, revision: int, into: str, device: Optional[str],
+          now: str) -> None:
+    """Fold `project_id` into `into` by setting `merged_into` only: no ask, post or
+    moved row is rewritten, so unmerge restores everything. The same merge again
+    changes nothing. Runs inside the caller's transaction."""
+    row, kept = _row(conn, project_id), _row(conn, into)
+    if row is None or kept is None:
+        raise _not_found()
+    if into == project_id:
+        raise _invalid("into: must be another project")
+    _, merged_into, project_revision = row
+    if merged_into == into:
+        return
+    if merged_into is not None or kept[1] is not None:
+        raise _changed(conn)
+    if revision != project_revision:
+        raise _changed(conn)
+    conn.execute("UPDATE projects SET merged_into = ? WHERE id = ?", (into, project_id))
+    _touch(conn, project_id, now)
+    _touch(conn, into, now)
+    bump(conn)
+    _log(conn, "merge", project_id, other_id=into, old=kept[0], device=device, now=now)
+
+
+def unmerge(conn: sqlite3.Connection, project_id: str, revision: int, device: Optional[str], now: str) -> None:
+    """Undo `project_id`'s merge. A project not merged changes nothing. When the kept
+    project now carries a name of `project_id`'s (renamed to it while merged), it
+    gets back its name from before the merge. Runs inside the caller's transaction."""
+    row = _row(conn, project_id)
+    if row is None:
+        raise _not_found()
+    _, kept_id, project_revision = row
+    if kept_id is None:
+        return
+    if revision != project_revision:
+        raise _changed(conn)
+    kept_name = _row(conn, kept_id)[0]
+    restored = None
+    if _alias(conn, name_key(kept_name)) == project_id:
+        logged = conn.execute(
+            """SELECT old FROM project_log WHERE kind = 'merge' AND project_id = ? AND other_id = ?
+               ORDER BY seq DESC LIMIT 1""", (project_id, kept_id)).fetchone()
+        if logged is not None and logged[0] is not None:
+            restored = logged[0]
+    conn.execute("UPDATE projects SET merged_into = NULL WHERE id = ?", (project_id,))
+    if restored is not None:
+        # That name may since have gone to another tree (a nested merge undone):
+        # then the kept project's first name, whose alias is always its own.
+        owner = _alias(conn, name_key(restored))
+        if owner is not None and index(conn)._root(owner) != kept_id:
+            restored = shorten(conn.execute("SELECT first_name FROM projects WHERE id = ?", (kept_id,)).fetchone()[0])
+        conn.execute("UPDATE projects SET name = ? WHERE id = ?", (restored, kept_id))
+    _touch(conn, project_id, now)
+    _touch(conn, kept_id, now)
+    bump(conn)
+    _log(conn, "unmerge", project_id, other_id=kept_id,
+         old=kept_name if restored is not None else None, new=restored, device=device, now=now)

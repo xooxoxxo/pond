@@ -92,7 +92,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         """POST /asks, /asks/{id}/ack, /asks/{id}/steps, /asks/{id}/resolve,
         /asks/{id}/reply, /asks/{id}/reopen, /asks/{id}/answers, /asks/{id}/docs/release,
-        /asks/{id}/ask-about, /notify."""
+        /asks/{id}/ask-about, /notify, /projects/{id}/merge, /projects/{id}/unmerge."""
         self._responded = False
         self._project_index = None
         try:
@@ -223,6 +223,9 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         elif (len(parts) == 5 and parts[0] == "" and parts[1] == "asks" and parts[2] and parts[3] == "docs"
               and parts[4] == "release"):
             self.do_release_docs(parts[2])
+        elif (len(parts) == 4 and parts[0] == "" and parts[1] == "projects" and parts[2]
+              and parts[3] in ("merge", "unmerge")):
+            (self.do_merge_project if parts[3] == "merge" else self.do_unmerge_project)(parts[2])
         elif len(parts) == 3 and parts[0] == "" and parts[1] == "owner" and parts[2] in ("enroll", "require", "revoke",
                                                                                       "revoke-request"):
             {
@@ -1123,10 +1126,10 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             return self.send_json({"error": "unauthorized"}, 401)
         self.send_json(self.server.service.projects_listing(), 200)
 
-    def do_patch_project(self, project_id: str) -> None:
-        """PATCH /projects/{id} {"revision", "name"} or {"revision", "notSame"},
-        owner always — 200 with the listing after the change; the refusals are
-        projects.ProjectError's."""
+    def _project_change(self, change) -> None:
+        """An owner change to the projects, owner always: check_auth, the owner
+        check, the JSON body, then `change(body, device)` — 200 with the listing it
+        returns; a projects.ProjectError is answered with its status and body."""
         if not self.check_auth():
             return self.send_json({"error": "unauthorized"}, 401)
         if self._owner(always=True) is None:
@@ -1141,16 +1144,42 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             if by is None:                              # revoked since the check
                 return self.send_json({"error": "unknown owner key"}, 403)
             device = by.id
-        service = self.server.service
         try:
-            revision, member, value = projects.patch_request(body)
-            if member == "name":
-                result = service.rename_project(project_id, revision, value, device)
-            else:
-                result = service.not_same(project_id, revision, value, device)
+            result = change(body, device)
         except projects.ProjectError as exc:
             return self.send_json(exc.body, exc.status)
         self.send_json(result, 200)
+
+    def do_patch_project(self, project_id: str) -> None:
+        """PATCH /projects/{id} {"revision", "name"} or {"revision", "notSame"}."""
+        service = self.server.service
+
+        def change(body, device):
+            revision, member, value = projects.patch_request(body)
+            if member == "name":
+                return service.rename_project(project_id, revision, value, device)
+            return service.not_same(project_id, revision, value, device)
+
+        self._project_change(change)
+
+    def do_merge_project(self, project_id: str) -> None:
+        """POST /projects/{id}/merge {"revision", "into"}: fold {id} into `into`."""
+        service = self.server.service
+
+        def change(body, device):
+            revision, into = projects.merge_request(body)
+            return service.merge_projects(project_id, revision, into, device)
+
+        self._project_change(change)
+
+    def do_unmerge_project(self, project_id: str) -> None:
+        """POST /projects/{id}/unmerge {"revision"}: undo {id}'s merge."""
+        service = self.server.service
+
+        def change(body, device):
+            return service.unmerge_project(project_id, projects.unmerge_request(body), device)
+
+        self._project_change(change)
 
     def do_get_events(self) -> None:
         """GET /events — read events after seq."""

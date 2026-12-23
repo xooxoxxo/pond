@@ -2130,6 +2130,20 @@ class Service:
             projects.not_same(conn, project_id, revision, other_id, device, self._stamp())
             return projects.listing(conn)
 
+    def merge_projects(self, project_id: str, revision: int, into: str, device: Optional[str]) -> dict:
+        """POST /projects/{id}/merge in one transaction; the listing after it.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            projects.merge(conn, project_id, revision, into, device, self._stamp())
+            return projects.listing(conn)
+
+    def unmerge_project(self, project_id: str, revision: int, device: Optional[str]) -> dict:
+        """POST /projects/{id}/unmerge in one transaction; the listing after it.
+        Raises projects.ProjectError."""
+        with self.store.project_transaction() as conn:
+            projects.unmerge(conn, project_id, revision, device, self._stamp())
+            return projects.listing(conn)
+
     def owner_for(self, secret: Optional[str]) -> Optional[OwnerKey]:
         """The approved key this secret belongs to, else None."""
         if not secret:
