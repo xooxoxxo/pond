@@ -8,6 +8,7 @@ def test_board_migration_keeps_legacy_rows_and_can_run_twice(tmp_path, monkeypat
     with monkeypatch.context() as patch:
         patch.setattr(migrations, "_STEPS", tuple(step for step in migrations._STEPS if step[0] <= 7))
         patch.setattr(migrations, "SCHEMA_VERSION", 7)
+        patch.setattr(migrations.projects, "backfill", lambda conn: 0)  # schema 7 code had none
         store.open()
         store.conn.execute("INSERT INTO settings(key, value) VALUES (?, ?)", ("before-board", "true"))
         store.conn.commit()

@@ -357,7 +357,7 @@ def test_the_version_is_strict_semver_with_a_changelog_entry():
 def test_version_150_retains_140_compatibility():
     """Pond 1.4.0 adds choice objects and 8000-character owner text without breaking a
     1.3.0 client: the version is 1.18.0, the protocol integer stays 5 and the schema
-    is 9 (schema 5 added owner key dates; 1.4.0 itself needed no migration)."""
+    is 9 (schema 9 added projects; 1.4.0 itself needed no migration)."""
     from mailbox import PROTOCOL, VERSION, migrations
     assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.18.0", 5, 9)
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

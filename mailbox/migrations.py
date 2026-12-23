@@ -15,13 +15,14 @@ it leaves a schema 2 database alone.
 
 Each schema's DDL runs once, gated by PRAGMA user_version. The backfill runs on
 every open: an ask that older code posted during a rollback window gets its
-revision 1 and its Telegram message row the next time this code starts.
+revision 1, its Telegram message row and its project the next time this code starts.
 """
 import json
 import logging
 import sqlite3
 
 from mailbox import migration_006_admission, migration_007_mac_bridge, migration_008_board, migration_009_projects
+from mailbox import projects
 from mailbox.revisions import assign_ids, canonical, revision_hash
 
 logger = logging.getLogger("mailbox")
@@ -130,7 +131,8 @@ def migrate(conn: sqlite3.Connection, *, fresh: bool = False) -> None:
 def _backfill(conn: sqlite3.Connection) -> None:
     """Revision 1 for every instructable ask without one, and a tg_messages row
     (rev 1) for every message id an ask's payload names. INSERT OR IGNORE, so a
-    second run changes nothing."""
+    second run changes nothing. Then projects.backfill: a project for every posted
+    name without an alias."""
     try:
         conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
@@ -161,6 +163,15 @@ def _backfill(conn: sqlite3.Connection) -> None:
             if isinstance(message_id, int) and not isinstance(message_id, bool):
                 conn.execute("INSERT OR IGNORE INTO tg_messages (message_id, item_id, rev) VALUES (?, ?, 1)",
                              (message_id, item_id))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    # A project for every name posted before schema 9, or by an older Pond since.
+    # Its own transaction; a failure stops the start (Store.open raises).
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        projects.backfill(conn)
         conn.commit()
     except BaseException:
         conn.rollback()
