@@ -497,7 +497,10 @@ def suggestions(conn: sqlite3.Connection, active: list[tuple[str, str]]) -> list
     alike (`similar`) and that the owner has not marked as not the same:
     {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, sorted by pair,
     at most SUGGESTIONS_MAX. At most CANDIDATES_MAX candidates from `candidate_pairs`
-    are examined, so a listing stays near-linear however many names agents post."""
+    are examined, so a listing stays near-linear however many names agents post.
+    The bound is shared by both passes, skeleton groups first: a flood of large
+    skeleton groups can use it up before any prefix pair is examined. Every
+    suggestion returned is still correct, but some may then be missing."""
     names = dict(active)
     not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
     seen: set[tuple[str, str]] = set()
@@ -554,10 +557,14 @@ def rename(conn: sqlite3.Connection, project_id: str, revision: int, name: str, 
            now: str) -> None:
     """Give a project that is not merged a new name. The same name again changes
     nothing; a name whose alias belongs to another tree is in use; a new folded
-    name becomes an alias. Runs inside the caller's transaction."""
+    name becomes an alias. Spaces around the name are trimmed first, so the
+    current name with spaces around it is the same name. Runs inside the
+    caller's transaction."""
     row = _row(conn, project_id)
     if row is None:
         raise _not_found()
+    if isinstance(name, str):
+        name = name.strip()
     details = check_note("name", name, NAME_LIMIT)
     if details:
         raise ProjectError(400, {"error": "invalid name", "details": details})
@@ -685,8 +692,14 @@ def unmerge(conn: sqlite3.Connection, project_id: str, revision: int, device: Op
     name now belongs to the split-off tree (renamed to it while merged), it gets
     the first of these whose fold is no alias (one is added) or an alias in its own
     tree: its name at the latest merge, its first name, its id. So every root's
-    name folds to an alias of its own tree and no two roots share one. Runs inside
-    the caller's transaction."""
+    name folds to an alias of its own tree and no two roots share one. If none of
+    the three fits, it keeps its id as its name and a warning is logged. The
+    first name's fold is always its own alias, so that needs a first name shown
+    shorter than posted ("Café\nmore", shown "Café") whose shown fold another
+    tree holds, and an id whose fold differs from the first fold ("cafe-more",
+    with the accent dropped, or a suffixed or hashed id) and is also another
+    tree's alias (a project posted as "Cafe more", or renamed to it). Runs
+    inside the caller's transaction."""
     row = _row(conn, project_id)
     if row is None:
         raise _not_found()

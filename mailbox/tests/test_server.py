@@ -2985,11 +2985,17 @@ def test_link_page_script_aims_the_button_and_keeps_the_redirect():
     assert "fetch" not in script and "XMLHttpRequest" not in script and "innerHTML" not in script
 
 
+def _next_feature(name):
+    """The feature name listed right after `name`: what the next release that added one
+    added. By name, so a later release appending a feature leaves these tests alone."""
+    from mailbox import FEATURES
+    return FEATURES[FEATURES.index(name) + 1]
+
+
 def test_1_12_1_is_described():
     """1.12.1 (the quiet-card launch page) is a patch: protocol 5, schema 5, no new
     feature. 1.13.0, 1.14.0, 1.15.0, 1.15.1 and 1.15.2 came after: see test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import FEATURES
-    assert FEATURES[-5] == "ownerKeyDates"
+    assert _next_feature("ownerKeyDates") == "fields"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.12.1\n", 1)[1].split("\n## ", 1)[0]
     for needle in ("style-src", "img-src data:", "`protocol` stays 5", "No migration"):
@@ -3029,8 +3035,7 @@ def test_1_9_0_is_still_described():
 def test_1_11_0_is_still_described():
     """1.12.0, 1.12.1, 1.13.0, 1.14.0, 1.15.0, 1.15.1 and 1.15.2 came after: the version check is
     test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import FEATURES
-    assert FEATURES[-6:-4] == ("ownerRevokeRequest", "ownerKeyDates")
+    assert _next_feature("ownerRevokeRequest") == "ownerKeyDates"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.11.0\n", 1)[1].split("\n## ", 1)[0]
     for needle in ("`protocol` stays 5", "Schema 5", "`last_used`", "`owner_revoke_requests`",
@@ -3045,8 +3050,7 @@ def test_1_13_0_is_still_described():
     """1.13.0 (`fields`, a settings table on a step) is additive: protocol 5, no
     migration, one new feature name. 1.14.0, 1.15.0, 1.15.1 and 1.15.2 came after: see
     test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import FEATURES
-    assert FEATURES[-4] == "fields"
+    assert _next_feature("ownerKeyDates") == "fields"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.13.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "`fields`", "1 to 20 rows", "40 characters",
@@ -3063,7 +3067,7 @@ def test_1_14_0_is_still_described():
     (`askAbout`). 1.15.0, 1.15.1 and 1.15.2 came after: see
     test_1_17_0_mac_adoption_contract_is_still_documented."""
     from mailbox import FEATURES
-    assert FEATURES[-3] == "brief" and "askAbout" not in FEATURES
+    assert _next_feature("fields") == "brief" and "askAbout" not in FEATURES
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.14.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "No new dependency", "`brief`", "8000 characters",
@@ -3083,7 +3087,7 @@ def test_1_17_0_mac_adoption_contract_is_still_documented():
     (schema 7), no new dependency; `macMigration` is listed only while a migration is armed."""
     from mailbox import FEATURES, PROTOCOL, VERSION, migrations
     assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.18.0", 5, 9)
-    assert FEATURES[-2] == "longAnswers" and "macMigration" not in FEATURES
+    assert _next_feature("longAnswers") == "projects" and "macMigration" not in FEATURES
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.17.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "schema 7", "No new dependency", "`macMigration`",
@@ -3103,8 +3107,8 @@ def test_1_16_0_is_still_described():
     the release notes. Protocol 5, one migration, no new dependency, no new name at the end of
     FEATURES: `admission` and `managedInstall` are sent only where they apply. 1.17.0 came
     after: see test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import ADMISSION_FEATURE, FEATURES
-    assert FEATURES[-2] == "longAnswers" and ADMISSION_FEATURE == "admission"
+    from mailbox import ADMISSION_FEATURE
+    assert _next_feature("longAnswers") == "projects" and ADMISSION_FEATURE == "admission"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.16.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "schema 6", "No new dependency", "legacy mode",
@@ -3133,8 +3137,7 @@ def test_1_15_1_is_still_described():
     """1.15.1 is a patch: the Central Time ack paths encode the id and a notification ref
     must match whole. It was tagged but never published as an image. 1.15.2 came after:
     see test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import FEATURES
-    assert FEATURES[-2] == "longAnswers"
+    assert _next_feature("longAnswers") == "projects"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.15.1\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "No new feature name", "No new dependency",
@@ -3147,9 +3150,8 @@ def test_1_15_0_is_still_described():
     """1.15.0 (`longAnswers`) is additive: an owner's answer text takes 8000 characters
     (1000 before), as a message does. Protocol 5, no migration, one new feature name.
     1.15.1 and 1.15.2 came after: see test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import FEATURES
     from mailbox.answers import MAX_ANSWER_TEXT
-    assert FEATURES[-2] == "longAnswers" and MAX_ANSWER_TEXT == 8000
+    assert _next_feature("brief") == "longAnswers" and MAX_ANSWER_TEXT == 8000
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.15.0\n", 1)[1].split("\n## ", 1)[0].split())
     for needle in ("`protocol` stays 5", "No migration", "No new dependency", "`longAnswers`",
@@ -3166,8 +3168,7 @@ def test_1_12_0_is_still_described():
     """1.12.0 (the total limit on stored documents) is additive: protocol 5, no
     migration, no new feature name. 1.12.1 and 1.13.0 came after: see
     test_1_12_1_is_described and test_1_17_0_mac_adoption_contract_is_still_documented."""
-    from mailbox import FEATURES
-    assert FEATURES[-5] == "ownerKeyDates"
+    assert _next_feature("ownerKeyDates") == "fields"
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.12.0\n", 1)[1].split("\n## ", 1)[0]
     flat = " ".join(section.split())

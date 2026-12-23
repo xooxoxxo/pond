@@ -100,6 +100,19 @@ def test_rename_twice_is_safe(pond):  # noqa: F811
     assert len(_logs(pond, "rename")) == 1
 
 
+def test_a_renamed_name_is_trimmed(pond):  # noqa: F811
+    _ask(pond, "Leasekey")
+    # The current name with spaces around it is the same name: nothing changes.
+    code, body = _patch(pond, "leasekey", {"revision": 1, "name": " Leasekey "})
+    assert code == 200, body
+    assert _project(body, "leasekey")["name"] == "Leasekey" and _project(body, "leasekey")["revision"] == 1
+    assert _logs(pond, "rename") == []
+    code, body = _patch(pond, "leasekey", {"revision": 1, "name": "\t Lease Key  "})
+    assert code == 200, body
+    assert _project(body, "leasekey")["name"] == "Lease Key"
+    assert _logs(pond, "rename")[0][3] == "Lease Key"
+
+
 def test_a_case_change_is_a_rename_without_a_new_alias(pond):  # noqa: F811
     _ask(pond, "Leasekey")
     code, body = _patch(pond, "leasekey", {"revision": 1, "name": "LeaseKey"})
