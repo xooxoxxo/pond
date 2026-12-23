@@ -47,12 +47,12 @@ def allocate_id(conn: sqlite3.Connection, key: str) -> str:
         "SELECT 1 FROM projects WHERE id = ?", (candidate,)).fetchone() is not None)
 
 
-def _insert(conn: sqlite3.Connection, project_id: str, key: str, shown: str, first_name: str, now: str) -> None:
-    """A new project at revision 1, and its alias. No bump, no commit."""
+def _insert(conn: sqlite3.Connection, project_id: str, key: str, name: str, first_name: str, now: str) -> None:
+    """A new project at revision 1 (`name` already shortened), and its alias. No bump, no commit."""
     conn.execute(
         """INSERT INTO projects (id, name, first_name, merged_into, revision, created, updated)
            VALUES (?, ?, ?, NULL, 1, ?, ?)""",
-        (project_id, shorten(shown), first_name, now, now),
+        (project_id, name, first_name, now, now),
     )
     conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (key, project_id))
 
@@ -76,7 +76,7 @@ def ensure(conn: sqlite3.Connection, raw: Optional[str], now: str) -> Optional[s
     project_id = allocate_id(conn, key)
     conn.execute("SAVEPOINT project_ensure")
     try:
-        _insert(conn, project_id, key, raw, raw, now)
+        _insert(conn, project_id, key, shorten(raw), raw, now)
     except sqlite3.IntegrityError:
         conn.execute("ROLLBACK TO project_ensure")
         conn.execute("RELEASE project_ensure")
@@ -105,10 +105,12 @@ _OLDEST = datetime.min.replace(tzinfo=timezone.utc)
 
 
 def _when(created: Optional[str]) -> datetime:
-    """A row's created time as an aware datetime; an unreadable one sorts oldest."""
+    """A row's created time as an aware datetime; an unreadable one sorts oldest
+    (logged, never fatal: the start goes on)."""
     try:
         value = datetime.fromisoformat(created or "")
     except (TypeError, ValueError):
+        logger.warning("[mailbox] projects: a posted name has an unreadable time")
         return _OLDEST
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
@@ -158,7 +160,7 @@ def backfill(conn: sqlite3.Connection) -> int:
     made = plan(rows, existing, taken)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for project in made:
-        _insert(conn, project.id, project.key, project.first_name, project.first_name, now)
+        _insert(conn, project.id, project.key, project.name, project.first_name, now)
     if made:
         bump(conn)
         logger.info("[mailbox] migrate: made %d projects from posted names", len(made))

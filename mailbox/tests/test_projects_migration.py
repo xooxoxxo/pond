@@ -252,6 +252,8 @@ def test_a_failing_backfill_stops_the_start(tmp_path, monkeypatch, schema):
     _old(path, schema, [("Leasekey", _at(9))])
 
     def broken(conn):
+        projects._insert(conn, "leasekey", "leasekey", "Leasekey", "Leasekey", _at(9))
+        assert conn.execute("SELECT COUNT(*) FROM projects").fetchone()[0] == 1
         raise RuntimeError("backfill broke")
 
     monkeypatch.setattr(projects, "backfill", broken)
@@ -276,3 +278,27 @@ def test_plan_is_pure_and_allocates_against_taken_and_itself():
     ]
     assert planned[0].spellings == [("CAFE", 1), ("Cafe", 1)]
     assert planned[1].spellings == [("Café", 1)]
+
+
+def test_an_unreadable_time_is_logged_and_the_start_goes_on(tmp_path, caplog):
+    path = tmp_path / "pond.db"
+    _schema_8_db(path, items=[("Leasekey", "not a time"), ("Acme", _at(9))])
+    with caplog.at_level("WARNING", logger="mailbox"):
+        store = _open(path)
+    try:
+        assert _projects(store.conn) == [("acme", "Acme", "Acme"), ("leasekey", "Leasekey", "Leasekey")]
+        warnings = [r.getMessage() for r in caplog.records if "unreadable time" in r.getMessage()]
+        assert warnings == ["[mailbox] projects: a posted name has an unreadable time"]
+    finally:
+        store.close()
+
+
+def test_the_stored_name_is_the_planned_name(tmp_path):
+    path = tmp_path / "pond.db"
+    _schema_8_db(path, items=[("One\nTwo", _at(9))])
+    store = _open(path)
+    try:
+        planned = projects.plan([("One\nTwo", _at(9))], {}, set())
+        assert _projects(store.conn) == [(planned[0].id, planned[0].name, planned[0].first_name)]
+    finally:
+        store.close()
