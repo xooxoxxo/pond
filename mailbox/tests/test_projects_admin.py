@@ -2,6 +2,8 @@
 import hashlib
 import sqlite3
 
+import pytest
+
 from mailbox import admin
 from mailbox.project_keys import shorten
 from mailbox.store import Store
@@ -57,20 +59,90 @@ def test_empty_sections_print_none(tmp_path, capsys):
                                 "Joined:", "  none", "Shortened:", "  none", "Suggested, never automatic:", "  none"]
 
 
-def test_rehearsal_writes_nothing(tmp_path, capsys):
-    path = tmp_path / "pond.db"
-    _schema_8_db(path, items=LEASEKEY, posts=[("Acme", _epoch(9))])
-    wal = path.with_name(path.name + "-wal")
-    before = (_digest(path), _digest(wal))
-    code, _, _ = _rehearse(capsys, "--db", str(path))
-    assert code == 0
-    assert (_digest(path), _digest(wal)) == before
+def _sidecars(path):
+    return [path.with_name(path.name + suffix) for suffix in ("-wal", "-shm")]
+
+
+def _assert_still_schema_8(path):
     conn = sqlite3.connect(str(path))
     try:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
         assert conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'projects'").fetchone() is None
     finally:
         conn.close()
+
+
+def test_rehearsal_writes_nothing(tmp_path, capsys):
+    """With a live writer holding the -wal and -shm open (as the running Pond does)."""
+    path = tmp_path / "pond.db"
+    _schema_8_db(path, items=LEASEKEY, posts=[("Acme", _epoch(9))])
+    writer = sqlite3.connect(str(path))
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        writer.execute("INSERT INTO settings (key, value) VALUES ('rehearsal-test', '1')")
+        writer.commit()
+        wal = _sidecars(path)[0]
+        assert wal.exists() and wal.stat().st_size > 0
+        before = (_digest(path), _digest(wal))
+        code, out, _ = _rehearse(capsys, "--db", str(path))
+        assert code == 0
+        assert out.startswith("Names: 3. ")
+        assert (_digest(path), _digest(wal)) == before
+    finally:
+        writer.close()
+    _assert_still_schema_8(path)
+
+
+def test_rehearsal_reads_a_bare_copy_of_a_wal_database(tmp_path, capsys):
+    """`cp mailbox.db` alone: no -wal or -shm beside it, and none made."""
+    path = tmp_path / "pond.db"
+    _schema_8_db(path, items=LEASEKEY)
+    conn = sqlite3.connect(str(path))
+    assert conn.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    conn.close()
+    for sidecar in _sidecars(path):
+        sidecar.unlink(missing_ok=True)
+    before = _digest(path)
+    files = sorted(tmp_path.iterdir())
+    code, out, err = _rehearse(capsys, "--db", str(path))
+    assert (code, err) == (0, "")
+    assert '  leasekey: shown "Leasekey"; from "Leasekey" (5), "leasekey" (2)' in out.splitlines()
+    assert sorted(tmp_path.iterdir()) == files
+    assert _digest(path) == before
+
+
+@pytest.mark.parametrize("folder", ["a#b", "50%", "why?"])
+def test_a_path_with_uri_characters(tmp_path, capsys, folder):
+    path = tmp_path / folder / "pond.db"
+    path.parent.mkdir()
+    _schema_8_db(path, items=LEASEKEY)
+    code, out, err = _rehearse(capsys, "--db", str(path))
+    assert (code, err) == (0, "")
+    assert out.startswith("Names: 2. ")
+    assert sorted(p.name for p in tmp_path.iterdir()) == [folder]
+
+
+def test_names_print_escaped_on_one_line(tmp_path, capsys):
+    path = tmp_path / "pond.db"
+    _schema_8_db(path, items=[("Acme\x1b[31m", _at(9)), ("acme\x1b[31m", _at(10)), ("Fish\nPond", _at(11)),
+                              ("Fish\nPond", _at(12)), ("fish pond", _at(13)), ("Café " + "y" * 200, _at(12))])
+    code, out, _ = _rehearse(capsys, "--db", str(path))
+    assert code == 0
+    assert "\x1b" not in out and "Fish\nPond" not in out
+    lines = out.splitlines()
+    assert '  acme-31m: shown "acme\\x1b[31m"; from "acme\\x1b[31m" (1), "Acme\\x1b[31m" (1)' in lines
+    assert '  fish-pond: shown "Fish"; from "Fish\\nPond" (2), "fish pond" (1)' in lines
+    shortened = lines[lines.index("Shortened:") + 1]
+    assert shortened.startswith('  cafe: shown "Café yyy') and shortened.endswith('…"')
+    assert len(shortened) <= len('  cafe: shown ""') + 120
+
+
+def test_printable_caps_at_120():
+    from mailbox.projects import printable
+    assert printable("a" * 120) == "a" * 120
+    assert printable("a" * 121) == "a" * 119 + "…"
+    assert printable("\x1b[0m\n") == "\\x1b[0m\\n"
 
 
 def test_rehearsal_on_a_schema_7_database_has_no_posts(tmp_path, capsys):

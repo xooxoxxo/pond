@@ -33,7 +33,9 @@ without writing: how many names were posted, how many projects there will be, wh
 names join into one project and which spelling it shows, which names are shortened,
 and pairs that look alike (only suggested, never joined by themselves). It reads
 `--db PATH`, else `$MAILBOX_DATA_DIR/mailbox.db`, through a read-only connection,
-so it runs on a copy of an older database before the update. On a database already
+so it runs on a copy of an older database before the update (copy `mailbox.db` with
+its `-wal` and `-shm`, or use a `maintenance snapshot`; a copy without a `-wal` is
+opened as immutable). Names print with control characters escaped, cut at 120. On a database already
 updated it reads the stored projects and lists their joined spellings.
 """
 import os
@@ -41,6 +43,7 @@ import sys
 import json
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 from mailbox.admission import Admission, AdmissionError
 from mailbox import docs as documents
@@ -68,7 +71,11 @@ def projects_command(args):
         print(f"No database at {path}", file=sys.stderr)
         return 1
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        # A copy made without its -wal file opens only as immutable (nothing to replay,
+        # and no -shm can be made beside it read-only).
+        wal = path.with_name(path.name + "-wal")
+        mode = "ro" if wal.exists() else "ro&immutable=1"
+        conn = sqlite3.connect(f"file:{quote(str(path))}?mode={mode}", uri=True)
         try:
             lines = projects.rehearse(conn)
         finally:

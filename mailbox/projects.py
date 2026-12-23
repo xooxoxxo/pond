@@ -181,6 +181,17 @@ def backfill(conn: sqlite3.Connection) -> int:
     return len(made)
 
 
+PRINT_MAX = 120
+
+
+def printable(name: str) -> str:
+    """A stored name safe for a terminal: every character that is not printable
+    shown as its escape (`\\x1b`, `\\n`), cut at PRINT_MAX characters with "…".
+    Names posted before schema 9 were never checked, so they may hold anything."""
+    text = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in name)
+    return text if len(text) <= PRINT_MAX else text[:PRINT_MAX - 1] + "…"
+
+
 def rehearse(conn: sqlite3.Connection) -> list[str]:
     """What the backfill would do, as the lines `admin projects rehearse` prints. Only
     reads: on a schema 9 database the stored projects count too, and their joins are
@@ -215,12 +226,12 @@ def rehearse(conn: sqlite3.Connection) -> list[str]:
     names = {raw for raw, _ in rows if raw is not None and name_key(raw) != ""}
 
     def quoted(spellings: list[tuple[str, int]]) -> str:
-        return ", ".join(f'"{raw}" ({count})' for raw, count in spellings)
+        return ", ".join(f'"{printable(raw)}" ({count})' for raw, count in spellings)
 
     lines = [f"Names: {len(names)}. Projects after the update: {len(shown)}.", "Joined:"]
-    lines += [f'  {pid}: shown "{name}"; from {quoted(spellings)}' for pid, name, spellings in joined] or ["  none"]
+    lines += [f'  {pid}: shown "{printable(name)}"; from {quoted(spellings)}' for pid, name, spellings in joined] or ["  none"]
     lines.append("Shortened:")
-    lines += [f'  {p.id}: shown "{p.name}"' for p in sorted(planned, key=lambda p: p.id)
+    lines += [f'  {p.id}: shown "{printable(p.name)}"' for p in sorted(planned, key=lambda p: p.id)
               if p.name != p.first_name] or ["  none"]
     lines.append("Suggested, never automatic:")
     suggested = []
@@ -231,7 +242,7 @@ def rehearse(conn: sqlite3.Connection) -> list[str]:
             reason = similar(a, b)
             if reason is not None:
                 first, second = sorted((a, b), key=lambda name: (len(name), name))
-                suggested.append(f'  "{first}" and "{second}" ({reason})')
+                suggested.append(f'  "{printable(first)}" and "{printable(second)}" ({reason})')
     lines += sorted(suggested) or ["  none"]
     return lines
 

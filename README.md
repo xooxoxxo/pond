@@ -146,7 +146,11 @@ document already stored.
 
 `docker compose exec -T mailbox python3 -m mailbox.admin projects rehearse [--db PATH]`
 shows what the update to projects will do, and writes nothing. Before the update,
-make a backup, then run it from the new version on a copy of the database. It prints
+make a backup, then run it from the new version on a copy of the database: copy
+`mailbox.db` together with its `-wal` and `-shm` files, or use the `mailbox.db` that
+`python3 -m mailbox.admin maintenance snapshot OPERATION_ID` writes under
+`$MAILBOX_BACKUP_DIR`, which works as it is. Names print with control characters
+escaped and are cut at 120 characters. It prints
 how many names were posted and how many projects there will be, which names join
 into one project and the spelling it shows, which names are shortened, and pairs
 that look alike (suggested, never joined by themselves). Without `--db` it reads
