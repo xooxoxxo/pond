@@ -1,6 +1,9 @@
 """Owner routes on projects: GET /projects lists them, PATCH /projects/{id}
 renames one or marks two as not the same."""
+import time
+
 from mailbox import projects
+from mailbox.project_keys import similar
 from mailbox.tests.test_admission_scope import pond  # noqa: F401 — the fixture
 from mailbox.tests.test_owner import http_approved, req
 from mailbox.tests.test_server import _running, call, post_ask
@@ -253,3 +256,53 @@ def test_suggestions(pond):  # noqa: F811
                       body={"revision": 1, "into": "cafe"})
     assert code == 200 and body["suggestions"] == [], body
     assert _listing(pond)["suggestions"] == []
+
+
+def _brute_suggestions(active, not_same=()):
+    """The reference: `similar` on every pair (test only)."""
+    found = []
+    for i, (a_id, a) in enumerate(active):
+        for b_id, b in active[i + 1:]:
+            pair = tuple(sorted((a_id, b_id)))
+            if pair in not_same:
+                continue
+            reason = similar(a, b)
+            if reason is not None:
+                found.append({"projects": list(pair), "reason": reason})
+    return sorted(found, key=lambda s: s["projects"])[:projects.SUGGESTIONS_MAX]
+
+
+def _generated(count):
+    """(id, name) of `count` generated projects: look-alikes, prefixes and plain names."""
+    shapes = ("Acme {n}", "Acme {n} — Site, Shop", "Café {n}", "Cafe {n}", "C{n}", "C{n}++",
+              "Leasekey {n}: Docs", "Leasekey {n}", "Fish Pond {n}", "Fish-Pond {n}x", "a{n}", "A {n}")
+    names = [shapes[i % len(shapes)].format(n=i // len(shapes)) for i in range(count)]
+    return [(f"p{i:05d}", name) for i, name in enumerate(names)]
+
+
+def test_suggestions_match_every_pair_compared(pond):  # noqa: F811
+    store = pond.srv.service.store
+    active = _generated(240)
+    with store._lock:
+        conn = store.conn
+        assert projects.suggestions(conn, active) == _brute_suggestions(active)
+        assert projects.suggestions(conn, active[:40]) == _brute_suggestions(active[:40])
+        assert len(_brute_suggestions(active[:40])) < projects.SUGGESTIONS_MAX
+        assert len(projects.suggestions(conn, _generated(600))) == projects.SUGGESTIONS_MAX
+
+
+def test_a_listing_of_2000_projects_is_quick(pond):  # noqa: F811
+    store = pond.srv.service.store
+    rows = [(pid, name, name, None, 1, "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00")
+            for pid, name in _generated(2000)]
+    with store._lock:
+        store.conn.executemany(
+            "INSERT INTO projects (id, name, first_name, merged_into, revision, created, updated)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        store.conn.commit()
+        started = time.perf_counter()
+        listing = projects.listing(store.conn)
+        elapsed = time.perf_counter() - started
+    assert len(listing["projects"]) == 2000
+    assert len(listing["suggestions"]) == projects.SUGGESTIONS_MAX
+    assert elapsed < 0.5, elapsed

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from mailbox.project_keys import base_slug, name_key, shorten, similar
+from mailbox.project_keys import base_slug, name_key, prefix_fold, shorten, similar, skeleton
 from mailbox.revisions import check_note
 
 logger = logging.getLogger("mailbox")
@@ -454,21 +454,51 @@ def listing(conn: sqlite3.Connection) -> dict:
     }
 
 
+SUGGESTIONS_MAX = 100
+
+
+def candidate_pairs(active: list[tuple[str, str]]) -> set[tuple[str, str]]:
+    """Every pair of (id, name) in `active` that `similar` could join, as (lower id,
+    higher id), without comparing all pairs: "alike" needs the same skeleton, so only
+    names in one skeleton group pair up; "prefix" needs one folded name to start the
+    other, and in sorted order every name a fold starts follows it in one run."""
+    pairs: set[tuple[str, str]] = set()
+
+    def add(a_id: str, b_id: str) -> None:
+        if a_id != b_id:
+            pairs.add((a_id, b_id) if a_id < b_id else (b_id, a_id))
+
+    groups: dict[str, list[str]] = {}
+    for pid, name in active:
+        groups.setdefault(skeleton(name), []).append(pid)
+    for ids in groups.values():
+        for i, a_id in enumerate(ids):
+            for b_id in ids[i + 1:]:
+                add(a_id, b_id)
+    folds = sorted((prefix_fold(name), pid) for pid, name in active)
+    for i, (fold, a_id) in enumerate(folds):
+        for other, b_id in folds[i + 1:]:
+            if not other.startswith(fold):
+                break
+            add(a_id, b_id)
+    return pairs
+
+
 def suggestions(conn: sqlite3.Connection, active: list[tuple[str, str]]) -> list[dict]:
-    """Every pair of projects that are not merged (`active`, (id, name) sorted by id)
-    whose names look alike (`similar`) and that the owner has not marked as not the
-    same: {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, by pair."""
+    """Every pair of projects that are not merged (`active`, (id, name)) whose names
+    look alike (`similar`) and that the owner has not marked as not the same:
+    {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, by pair, at
+    most SUGGESTIONS_MAX. Candidates come from `candidate_pairs`, so a listing stays
+    near-linear in the number of projects; `similar` decides each one."""
+    names = dict(active)
     not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
     found = []
-    for i, (a_id, a) in enumerate(active):
-        for b_id, b in active[i + 1:]:
-            pair = (a_id, b_id) if a_id < b_id else (b_id, a_id)
-            if pair in not_same:
-                continue
-            reason = similar(a, b)
-            if reason is not None:
-                found.append({"projects": list(pair), "reason": reason})
-    found.sort(key=lambda suggestion: suggestion["projects"])
+    for pair in sorted(candidate_pairs(active) - not_same):
+        reason = similar(names[pair[0]], names[pair[1]])
+        if reason is not None:
+            found.append({"projects": list(pair), "reason": reason})
+            if len(found) == SUGGESTIONS_MAX:
+                break
     return found
 
 
