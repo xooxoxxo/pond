@@ -6,13 +6,13 @@ alias primary key is the second guard.
 """
 import logging
 import sqlite3
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from mailbox.project_keys import base_slug, name_key, prefix_fold, shorten, similar, skeleton
+from mailbox.project_keys import SUGGEST_MIN, base_slug, name_key, prefix_fold, shorten, similar, skeleton
 from mailbox.revisions import check_note
 
 logger = logging.getLogger("mailbox")
@@ -455,51 +455,64 @@ def listing(conn: sqlite3.Connection) -> dict:
 
 
 SUGGESTIONS_MAX = 100
+GROUP_MAX = 50           # ids (lowest first) a skeleton group pairs up
+PREFIX_MAX = 50          # names a folded name is checked against, forward in sorted order
+CANDIDATES_MAX = 20_000  # candidate pairs one listing examines
 
 
-def candidate_pairs(active: list[tuple[str, str]]) -> set[tuple[str, str]]:
-    """Every pair of (id, name) in `active` that `similar` could join, as (lower id,
-    higher id), without comparing all pairs: "alike" needs the same skeleton, so only
-    names in one skeleton group pair up; "prefix" needs one folded name to start the
-    other, and in sorted order every name a fold starts follows it in one run."""
-    pairs: set[tuple[str, str]] = set()
+def candidate_pairs(active: list[tuple[str, str]]) -> Iterator[tuple[str, str]]:
+    """Pairs of ids in `active` ((id, name)) that `similar` could join, as (lower id,
+    higher id), without comparing all pairs; a pair may come twice. "alike" needs the
+    same skeleton of at least SUGGEST_MIN letters or digits, so only the first
+    GROUP_MAX ids of one skeleton group pair up. "prefix" needs the shorter name's
+    skeleton to have SUGGEST_MIN and its fold to start the other's; in sorted order
+    every fold it starts follows it in one run, of which PREFIX_MAX are taken. The
+    bounds change nothing for names a person picks; they cap what a flood costs."""
+    def pair(a_id: str, b_id: str) -> tuple[str, str]:
+        return (a_id, b_id) if a_id < b_id else (b_id, a_id)
 
-    def add(a_id: str, b_id: str) -> None:
-        if a_id != b_id:
-            pairs.add((a_id, b_id) if a_id < b_id else (b_id, a_id))
-
+    skeletons = {pid: skeleton(name) for pid, name in active}
     groups: dict[str, list[str]] = {}
-    for pid, name in active:
-        groups.setdefault(skeleton(name), []).append(pid)
+    for pid, _ in active:
+        if len(skeletons[pid]) >= SUGGEST_MIN:
+            groups.setdefault(skeletons[pid], []).append(pid)
     for ids in groups.values():
+        ids = sorted(ids)[:GROUP_MAX]
         for i, a_id in enumerate(ids):
             for b_id in ids[i + 1:]:
-                add(a_id, b_id)
+                yield a_id, b_id
     folds = sorted((prefix_fold(name), pid) for pid, name in active)
     for i, (fold, a_id) in enumerate(folds):
-        for other, b_id in folds[i + 1:]:
+        if len(skeletons[a_id]) < SUGGEST_MIN:
+            continue
+        for other, b_id in folds[i + 1:i + 1 + PREFIX_MAX]:
             if not other.startswith(fold):
                 break
-            add(a_id, b_id)
-    return pairs
+            if b_id != a_id:
+                yield pair(a_id, b_id)
 
 
 def suggestions(conn: sqlite3.Connection, active: list[tuple[str, str]]) -> list[dict]:
-    """Every pair of projects that are not merged (`active`, (id, name)) whose names
-    look alike (`similar`) and that the owner has not marked as not the same:
-    {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, by pair, at
-    most SUGGESTIONS_MAX. Candidates come from `candidate_pairs`, so a listing stays
-    near-linear in the number of projects; `similar` decides each one."""
+    """Pairs of projects that are not merged (`active`, (id, name)) whose names look
+    alike (`similar`) and that the owner has not marked as not the same:
+    {"projects": [lower id, higher id], "reason": "prefix" | "alike"}, sorted by pair,
+    at most SUGGESTIONS_MAX. At most CANDIDATES_MAX candidates from `candidate_pairs`
+    are examined, so a listing stays near-linear however many names agents post."""
     names = dict(active)
     not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
+    seen: set[tuple[str, str]] = set()
     found = []
-    for pair in sorted(candidate_pairs(active) - not_same):
-        reason = similar(names[pair[0]], names[pair[1]])
+    for examined, candidate in enumerate(candidate_pairs(active)):
+        if examined == CANDIDATES_MAX:
+            break
+        if candidate in seen or candidate in not_same:
+            continue
+        seen.add(candidate)
+        reason = similar(names[candidate[0]], names[candidate[1]])
         if reason is not None:
-            found.append({"projects": list(pair), "reason": reason})
-            if len(found) == SUGGESTIONS_MAX:
-                break
-    return found
+            found.append({"projects": list(candidate), "reason": reason})
+    found.sort(key=lambda suggestion: suggestion["projects"])
+    return found[:SUGGESTIONS_MAX]
 
 
 def patch_request(body: Mapping) -> tuple[int, str, str]:

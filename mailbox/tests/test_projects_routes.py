@@ -3,7 +3,7 @@ renames one or marks two as not the same."""
 import time
 
 from mailbox import projects
-from mailbox.project_keys import similar
+from mailbox.project_keys import similar, skeleton
 from mailbox.tests.test_admission_scope import pond  # noqa: F401 — the fixture
 from mailbox.tests.test_owner import http_approved, req
 from mailbox.tests.test_server import _running, call, post_ask
@@ -289,6 +289,51 @@ def test_suggestions_match_every_pair_compared(pond):  # noqa: F811
         assert projects.suggestions(conn, active[:40]) == _brute_suggestions(active[:40])
         assert len(_brute_suggestions(active[:40])) < projects.SUGGESTIONS_MAX
         assert len(projects.suggestions(conn, _generated(600))) == projects.SUGGESTIONS_MAX
+
+
+def _timed_listing(pond, named):
+    """projects.listing over `named` ((id, name)) inserted as projects: (listing, seconds)."""
+    store = pond.srv.service.store
+    rows = [(pid, name, name, None, 1, "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00")
+            for pid, name in named]
+    with store._lock:
+        store.conn.executemany(
+            "INSERT INTO projects (id, name, first_name, merged_into, revision, created, updated)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        store.conn.commit()
+        started = time.perf_counter()
+        listing = projects.listing(store.conn)
+        return listing, time.perf_counter() - started
+
+
+def test_short_names_are_never_candidates():
+    active = [("c", "C"), ("c-2", "C++"), ("ab", "ab"), ("ab-2", "AB: x"), ("acme", "Acme"), ("acme-2", "Acme: x")]
+    assert set(projects.candidate_pairs(active)) == {("acme", "acme-2")}
+
+
+def test_one_skeleton_group_of_2000_is_quick(pond):  # noqa: F811
+    # Names are at most 60 characters: the i-th spells i in base 4 with ". , ; !" after "Acme".
+    def name(i):
+        marks = ""
+        while True:
+            marks, i = ".,;!"[i % 4] + marks, i // 4
+            if i == 0:
+                return "Acme" + marks
+    names = [(f"p{i:05d}", name(i)) for i in range(2000)]
+    assert len({skeleton(n) for _, n in names}) == 1 and len({n for _, n in names}) == 2000
+    listing, elapsed = _timed_listing(pond, names)
+    assert len(listing["suggestions"]) == projects.SUGGESTIONS_MAX
+    assert elapsed < 0.5, elapsed
+
+
+def test_a_prefix_chain_of_2000_is_quick(pond):  # noqa: F811
+    # "Acme" starts all 1999 others, "Acme: 1" starts "Acme: 10"… and so on down the chain.
+    names = [("p00000", "Acme")] + [(f"p{i:05d}", f"Acme: {i}") for i in range(1, 2000)]
+    listing, elapsed = _timed_listing(pond, names)
+    # Only "Acme" starts the others with a separator, and it is checked against 50 of them.
+    assert len(listing["suggestions"]) == projects.PREFIX_MAX
+    assert all(s["reason"] == "prefix" and s["projects"][0] == "p00000" for s in listing["suggestions"])
+    assert elapsed < 0.5, elapsed
 
 
 def test_a_listing_of_2000_projects_is_quick(pond):  # noqa: F811
