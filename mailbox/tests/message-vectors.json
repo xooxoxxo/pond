@@ -85,6 +85,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -156,7 +162,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    }
@@ -218,7 +230,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    }
@@ -281,7 +299,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    }
@@ -350,6 +374,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -618,6 +648,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }

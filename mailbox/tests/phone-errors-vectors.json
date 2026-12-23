@@ -73,6 +73,12 @@
         "reason": "",
         "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the demo deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       },
       {
@@ -126,6 +132,12 @@
         "reason": "",
         "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the review deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       },
       {
@@ -180,6 +192,12 @@
         "reason": "",
         "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\",\"required\":true}],\"title\":\"Rotate the production deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       },
       {
@@ -233,6 +251,12 @@
         "reason": "The rotate command named no environment",
         "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       },
       {
@@ -286,9 +310,16 @@
         "reason": "",
         "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       }
-     ]
+     ],
+     "projectsRevision": 1
     }
    },
    "outcome": "ok",

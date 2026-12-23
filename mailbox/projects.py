@@ -165,3 +165,116 @@ def backfill(conn: sqlite3.Connection) -> int:
         bump(conn)
         logger.info("[mailbox] migrate: made %d projects from posted names", len(made))
     return len(made)
+
+
+class Index:
+    """Every project, alias and moved ask, read once (`index(conn)`), to answer
+    which project an ask or a post is in now. Built per request; never cached
+    across a write."""
+
+    def __init__(self, rows: Iterable[tuple[str, str, str, Optional[str]]], aliases: Mapping[str, str],
+                 moved: Mapping[str, str], revision: int,
+                 spellings: Optional[Callable[[], Iterable[Optional[str]]]] = None):
+        self._projects = {pid: (name, first_name, merged_into) for pid, name, first_name, merged_into in rows}
+        self._aliases = dict(aliases)
+        self._moved = dict(moved)
+        self.revision = revision
+        self._spellings = spellings
+        self._names: Optional[dict[str, set[str]]] = None
+        self._warned = False
+
+    def _root(self, project_id: str) -> str:
+        """Follow `merged_into` to the project that is not merged (a loop stops where it closes)."""
+        seen = {project_id}
+        while True:
+            merged_into = self._projects[project_id][2]
+            if merged_into is None or merged_into not in self._projects or merged_into in seen:
+                return project_id
+            seen.add(merged_into)
+            project_id = merged_into
+
+    def _home(self, posted: Optional[str], item_id: Optional[str]) -> Optional[str]:
+        """The project the ask is in before merges: its moved row, else its posted name's alias."""
+        if item_id is not None and self._moved.get(item_id) in self._projects:
+            return self._moved[item_id]
+        if posted is None:
+            return None
+        found = self._aliases.get(name_key(posted))
+        return found if found in self._projects else None
+
+    def _unknown(self, posted: Optional[str]) -> Optional[str]:
+        """The folded name of a posted name no alias knows (only mid-rollback), else None."""
+        if posted is None:
+            return None
+        key = name_key(posted)
+        if key == "":
+            return None
+        if not self._warned:
+            self._warned = True
+            logger.warning("[mailbox] projects: a posted name has no project; answering with it as posted")
+        return key
+
+    def ref(self, item_id: Optional[str], posted: Optional[str]) -> Optional[dict]:
+        """{"id", "name", "firstName", "home"} for an ask, or None when it names no project."""
+        home = self._home(posted, item_id)
+        if home is None:
+            key = self._unknown(posted)
+            if key is None:
+                return None
+            return {"id": base_slug(key), "name": posted, "firstName": posted, "home": posted}
+        root = self._root(home)
+        name, first_name, _ = self._projects[root]
+        return {"id": root, "name": name, "firstName": first_name, "home": self._projects[home][1]}
+
+    def shown(self, posted: Optional[str], item_id: Optional[str] = None) -> Optional[str]:
+        """The name shown now: the root project's name, or the posted name when none is known."""
+        home = self._home(posted, item_id)
+        return posted if home is None else self._projects[self._root(home)][0]
+
+    def project_id(self, posted: Optional[str], item_id: Optional[str] = None) -> Optional[str]:
+        """The root project's id (the fallback slug for an unknown fold; None for no project)."""
+        home = self._home(posted, item_id)
+        if home is not None:
+            return self._root(home)
+        if posted is None or name_key(posted) == "":
+            return None
+        return base_slug(name_key(posted))
+
+    def known(self, text: Optional[str]) -> Optional[str]:
+        """The root id a filter names: a posted name's alias, else a project's name now. None if neither."""
+        home = self._home(text, None)
+        if home is not None:
+            return self._root(home)
+        if text is None:
+            return None
+        key = name_key(text)
+        for pid, (name, _, _) in self._projects.items():
+            if name_key(name) == key:
+                return self._root(pid)
+        return None
+
+    def names_of(self, project_id: str) -> set[str]:
+        """Every posted spelling whose root is `project_id` (read on first call, under the
+        lock `index` ran under)."""
+        if self._names is None:
+            self._names = {}
+            for raw in (self._spellings() if self._spellings else ()):
+                if raw is None:
+                    continue
+                home = self._home(raw, None)
+                if home is not None:
+                    self._names.setdefault(self._root(home), set()).add(raw)
+        return set(self._names.get(project_id, ()))
+
+
+def index(conn: sqlite3.Connection) -> Index:
+    """An Index of every project, alias and moved ask. `names_of` reads the posted
+    spellings from `conn` on first use, so call it under the same lock."""
+    return Index(
+        conn.execute("SELECT id, name, first_name, merged_into FROM projects").fetchall(),
+        dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall()),
+        dict(conn.execute("SELECT item_id, project_id FROM ask_project").fetchall()),
+        revision(conn),
+        spellings=lambda: [row[0] for row in conn.execute(
+            "SELECT DISTINCT project FROM posts UNION SELECT DISTINCT project_id FROM items")],
+    )

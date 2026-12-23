@@ -114,6 +114,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Pick the console\",\"id\":\"s1\",\"question\":{\"choices\":[\"Web\",\"CLI\"],\"prompt\":\"Which console?\"}},{\"do\":\"Pick what goes\",\"id\":\"s2\",\"question\":{\"choices\":[\"Logs\",\"Caches\"],\"prompt\":\"What should go?\",\"then\":\"steps\"}}],\"title\":\"Clean up the staging deploys\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -221,6 +227,12 @@
        "id": "s2",
        "path": "2",
        "until": "{time}"
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -333,6 +345,12 @@
        "id": "s2",
        "path": "2",
        "until": "{time}"
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -486,6 +504,12 @@
        "body": "{\"steps\":[{\"do\":\"Pick the console\",\"id\":\"s1\",\"question\":{\"choices\":[\"Web\",\"CLI\"],\"prompt\":\"Which console?\"}},{\"do\":\"Pick what goes\",\"id\":\"s2\",\"question\":{\"choices\":[\"Logs\",\"Caches\"],\"prompt\":\"What should go?\",\"then\":\"steps\"}},{\"code\":\"deploy-logs prune --env staging --older-than 30d\",\"do\":\"Delete the old logs\",\"id\":\"r2-1\"},{\"do\":\"Check the disk\",\"id\":\"r2-2\",\"question\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Enough space now?\"}}],\"title\":\"Clean up the staging deploys\",\"urgency\":\"today\",\"v\":1}",
        "kind": "append",
        "acceptedRev": 2
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -601,6 +625,12 @@
        "body": "{\"steps\":[{\"do\":\"Pick the console\",\"id\":\"s1\",\"question\":{\"choices\":[\"Web\",\"CLI\"],\"prompt\":\"Which console?\"}},{\"do\":\"Pick what goes\",\"id\":\"s2\",\"question\":{\"choices\":[\"Logs\",\"Caches\"],\"prompt\":\"What should go?\",\"then\":\"steps\"}},{\"code\":\"deploy-logs prune --env staging --older-than 30d\",\"do\":\"Delete the old logs\",\"id\":\"r2-1\"},{\"do\":\"Check the disk\",\"id\":\"r2-2\",\"question\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Enough space now?\"}}],\"title\":\"Clean up the staging deploys\",\"urgency\":\"today\",\"v\":1}",
        "kind": "append",
        "acceptedRev": 2
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -797,6 +827,12 @@
        "body": "{\"steps\":[{\"do\":\"Pick the console\",\"id\":\"s1\",\"question\":{\"choices\":[\"Web\",\"CLI\"],\"prompt\":\"Which console?\"}},{\"do\":\"Pick what goes\",\"id\":\"s2\",\"question\":{\"choices\":[\"Logs\",\"Caches\"],\"prompt\":\"What should go?\",\"then\":\"steps\"}},{\"code\":\"deploy-logs prune --env staging --older-than 30d\",\"do\":\"Delete the old logs\",\"id\":\"r2-1\"},{\"do\":\"Check the disk\",\"id\":\"r2-2\",\"question\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Enough space now?\"}}],\"title\":\"Clean up the staging deploys\",\"urgency\":\"today\",\"v\":1}",
        "kind": "append",
        "acceptedRev": 2
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -902,6 +938,12 @@
        "body": "{\"steps\":[{\"do\":\"Pick the console\",\"id\":\"s1\",\"question\":{\"choices\":[\"Web\",\"CLI\"],\"prompt\":\"Which console?\"}},{\"do\":\"Pick what goes\",\"id\":\"s2\",\"question\":{\"choices\":[\"Logs\",\"Caches\"],\"prompt\":\"What should go?\",\"then\":\"steps\"}},{\"code\":\"deploy-logs prune --env staging --older-than 30d\",\"do\":\"Delete the old logs\",\"id\":\"r2-1\"},{\"do\":\"Check the disk\",\"id\":\"r2-2\",\"question\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Enough space now?\"}}],\"title\":\"Clean up the staging deploys\",\"urgency\":\"today\",\"v\":1}",
        "kind": "append",
        "acceptedRev": 2
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }

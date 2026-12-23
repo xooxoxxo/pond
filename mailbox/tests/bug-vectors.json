@@ -91,6 +91,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"code\":\"Crash signature: hook-crash-a3f9c2e17b04\\nHook 0.12.0, macOS 15.6, arm64\\nException: EXC_BAD_ACCESS (SIGSEGV)\\n0 Hook SettingsWindow.open\\n1 Hook AppDelegate.showSettings\",\"do\":\"Read the crash report\",\"id\":\"s1\",\"lang\":\"text\"}],\"title\":\"Hook crash: EXC_BAD_ACCESS in SettingsWindow.open (a3f9c2e17b04)\",\"urgency\":\"whenever\",\"v\":1,\"why\":\"Hook quit unexpectedly. The report holds only the allowed fields.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "hook",
+       "name": "Hook",
+       "firstName": "Hook",
+       "home": "Hook"
       }
      },
      "occurrences": 1,
@@ -192,6 +198,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"code\":\"Crash signature: hook-crash-a3f9c2e17b04\\nHook 0.12.0, macOS 15.6, arm64\\nException: EXC_BAD_ACCESS (SIGSEGV)\\n0 Hook SettingsWindow.open\\n1 Hook AppDelegate.showSettings\",\"do\":\"Read the crash report\",\"id\":\"s1\",\"lang\":\"text\"}],\"title\":\"Hook crash: EXC_BAD_ACCESS in SettingsWindow.open (a3f9c2e17b04)\",\"urgency\":\"whenever\",\"v\":1,\"why\":\"Hook quit unexpectedly. The report holds only the allowed fields.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "hook",
+       "name": "Hook",
+       "firstName": "Hook",
+       "home": "Hook"
       }
      },
      "deduped": true,
@@ -285,6 +297,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -368,9 +386,16 @@
         "reason": "",
         "body": "{\"steps\":[{\"code\":\"Crash signature: hook-crash-a3f9c2e17b04\\nHook 0.12.0, macOS 15.6, arm64\\nException: EXC_BAD_ACCESS (SIGSEGV)\\n0 Hook SettingsWindow.open\\n1 Hook AppDelegate.showSettings\",\"do\":\"Read the crash report\",\"id\":\"s1\",\"lang\":\"text\"}],\"title\":\"Hook crash: EXC_BAD_ACCESS in SettingsWindow.open (a3f9c2e17b04)\",\"urgency\":\"whenever\",\"v\":1,\"why\":\"Hook quit unexpectedly. The report holds only the allowed fields.\"}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "hook",
+        "name": "Hook",
+        "firstName": "Hook",
+        "home": "Hook"
        }
       }
-     ]
+     ],
+     "projectsRevision": 2
     }
    }
   },
@@ -439,9 +464,16 @@
         "reason": "",
         "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       }
-     ]
+     ],
+     "projectsRevision": 2
     }
    }
   },
@@ -514,6 +546,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"code\":\"Crash signature: hook-crash-a3f9c2e17b04\\nHook 0.12.0, macOS 15.6, arm64\\nException: EXC_BAD_ACCESS (SIGSEGV)\\n0 Hook SettingsWindow.open\\n1 Hook AppDelegate.showSettings\",\"do\":\"Read the crash report\",\"id\":\"s1\",\"lang\":\"text\"}],\"title\":\"Hook crash: EXC_BAD_ACCESS in SettingsWindow.open (a3f9c2e17b04)\",\"urgency\":\"whenever\",\"v\":1,\"why\":\"Hook quit unexpectedly. The report holds only the allowed fields.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "hook",
+       "name": "Hook",
+       "firstName": "Hook",
+       "home": "Hook"
       }
      },
      "events": [
@@ -611,6 +649,12 @@
        "count": 2,
        "firstSeen": "{time}",
        "lastSeen": "{time}"
+      },
+      "projectRef": {
+       "id": "hook",
+       "name": "Hook",
+       "firstName": "Hook",
+       "home": "Hook"
       }
      },
      "events": [
@@ -832,6 +876,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"code\":\"Crash signature: hook-crash-a3f9c2e17b04\\nHook 0.12.0, macOS 15.6, arm64\\nException: EXC_BAD_ACCESS (SIGSEGV)\\n0 Hook SettingsWindow.open\\n1 Hook AppDelegate.showSettings\",\"do\":\"Read the crash report\",\"id\":\"s1\",\"lang\":\"text\"}],\"title\":\"Hook crash: EXC_BAD_ACCESS in SettingsWindow.open (a3f9c2e17b04)\",\"urgency\":\"whenever\",\"v\":1,\"why\":\"Hook quit unexpectedly. The report holds only the allowed fields.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "hook",
+       "name": "Hook",
+       "firstName": "Hook",
+       "home": "Hook"
       }
      }
     }
@@ -924,6 +974,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"code\":\"Crash signature: hook-crash-a3f9c2e17b04\\nHook 0.12.0, macOS 15.6, arm64\\nException: EXC_BAD_ACCESS (SIGSEGV)\\n0 Hook SettingsWindow.open\\n1 Hook AppDelegate.showSettings\",\"do\":\"Read the crash report\",\"id\":\"s1\",\"lang\":\"text\"}],\"title\":\"Hook crash: EXC_BAD_ACCESS in SettingsWindow.open (a3f9c2e17b04)\",\"urgency\":\"whenever\",\"v\":1,\"why\":\"Hook quit unexpectedly. The report holds only the allowed fields.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "hook",
+       "name": "Hook",
+       "firstName": "Hook",
+       "home": "Hook"
       }
      },
      "occurrences": 1,

@@ -269,14 +269,17 @@ class Board:
         ]
         return events, len(rows) > PAGE
 
-    def info(self, db, post):
+    def info(self, db, post, idx=None):
+        """A post's summary; `project` is the name its project shows now. Pass one
+        projects.Index when summarising many posts."""
+        idx = idx or projects.index(db)
         last = db.execute(
             "SELECT last_poll FROM board_sessions WHERE principal_id=? AND session=?",
             (post["principal_id"], post["session"]),
         ).fetchone()[0]
         return {
             "id": post["id"],
-            "project": post["project"],
+            "project": idx.shown(post["project"]),
             "from": json.loads(post["source_json"]),
             "text": post["first_text"],
             "reply": json.loads(post["reply_json"]),
@@ -303,6 +306,7 @@ class Board:
             bad("expected a bounded list of posts")
         result = []
         now = self.clock()
+        idx = projects.index(db)
         for item in items:
             if (
                 not isinstance(item, dict)
@@ -321,7 +325,7 @@ class Board:
             result.append(
                 {
                     "id": post["id"],
-                    "project": post["project"],
+                    "project": idx.shown(post["project"]),
                     "text": post["first_text"],
                     "events": events,
                     "more": more,
@@ -348,13 +352,21 @@ class Board:
 
     def listing(self, db, query, cursor):
         where, params = [], []
+        idx = projects.index(db)
         for field in ("state", "project", "session"):
             if field in query:
                 value = query[field]
                 if field == "state" and value not in ("open", "archived"):
                     bad("invalid state")
-                where.append(field + "=?")
-                params.append(value)
+                root = idx.known(value) if field == "project" else None
+                names = sorted(idx.names_of(root)) if root is not None else []
+                if names:
+                    # Every spelling posted under the project, so a rename or merge keeps it listed.
+                    where.append("project IN (" + ",".join("?" * len(names)) + ")")
+                    params.extend(names)
+                else:
+                    where.append(field + "=?")
+                    params.append(value)
         if "q" in query:
             where.append("""EXISTS (SELECT 1 FROM post_messages m WHERE m.post_id=posts.id
                          AND instr(lower(m.body),lower(?))>0)""")
@@ -371,7 +383,7 @@ class Board:
         ).fetchall()
         shown = rows[:PAGE]
         return {
-            "posts": [self.info(db, p) for p in shown],
+            "posts": [self.info(db, p, idx) for p in shown],
             "next": packed([shown[-1]["urgent"], shown[-1]["updated_at"], shown[-1]["id"]])
             if len(rows) > PAGE
             else None,

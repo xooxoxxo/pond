@@ -116,6 +116,12 @@
        "reason": "",
        "body": "{\"done\":[\"reply\",\"message\"],\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"do\":\"Rotate the key\",\"id\":\"s2\",\"required\":true},{\"do\":\"Note the rotation time\",\"id\":\"s3\",\"optional\":true}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -225,6 +231,12 @@
         }
        ],
        "ready": false
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -333,9 +345,16 @@
         "reason": "",
         "body": "{\"done\":[\"reply\",\"message\"],\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"do\":\"Rotate the key\",\"id\":\"s2\",\"required\":true},{\"do\":\"Note the rotation time\",\"id\":\"s3\",\"optional\":true}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       }
-     ]
+     ],
+     "projectsRevision": 1
     }
    }
   },
@@ -436,6 +455,12 @@
         }
        ],
        "ready": false
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -537,6 +562,12 @@
         }
        ],
        "ready": false
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -678,6 +709,12 @@
       "projectId": "Example",
       "lane": "personal",
       "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      },
       "requirements": {
        "left": [
         {
@@ -765,6 +802,12 @@
       "projectId": "Example",
       "lane": "personal",
       "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      },
       "requirements": {
        "left": [],
        "ready": true
@@ -857,6 +900,12 @@
       "requirements": {
        "left": [],
        "ready": true
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -1002,6 +1051,12 @@
       "requirements": {
        "left": [],
        "ready": true
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1140,6 +1195,12 @@
        "reason": "",
        "body": "{\"done\":[\"reply\",\"message\"],\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"do\":\"Rotate the key\",\"id\":\"s2\",\"required\":true},{\"do\":\"Note the rotation time\",\"id\":\"s3\",\"optional\":true}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -1252,6 +1313,12 @@
         }
        ],
        "ready": false
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1369,6 +1436,12 @@
        "reason": "",
        "body": "{\"done\":[\"reply\",\"message\"],\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"do\":\"Rotate the key\",\"id\":\"s2\",\"required\":true},{\"do\":\"Note the rotation time\",\"id\":\"s3\",\"optional\":true}],\"title\":\"Rotate the production deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -1481,6 +1554,12 @@
         }
        ],
        "ready": false
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
