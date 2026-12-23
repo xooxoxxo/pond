@@ -3,6 +3,7 @@
     docker compose exec -T mailbox python3 -m mailbox.admin corrections on|off|status
     docker compose exec -T mailbox python3 -m mailbox.admin appends on|off|status
     docker compose exec -T mailbox python3 -m mailbox.admin docs on|off|status
+    docker compose exec -T mailbox python3 -m mailbox.admin projects rehearse [--db PATH]
 
 `corrections` opens or closes POST /asks/{id}/amend (the `corrections_enabled`
 setting). Off is the default: the Pond refuses every amend with 409 corrections
@@ -26,16 +27,28 @@ at most 268,435,456 bytes (256 MiB) of document text in all, each stored text co
 once; a request whose new texts would go over it is refused with 409 document store
 full, and releasing or expiring texts frees room. `docs status` also prints how many
 are stored, their bytes in all with the limit, and the keep time.
+
+`projects rehearse` (Pond 1.19.0) prints what the update's project backfill will do,
+without writing: how many names were posted, how many projects there will be, which
+names join into one project and which spelling it shows, which names are shortened,
+and pairs that look alike (only suggested, never joined by themselves). It reads
+`--db PATH`, else `$MAILBOX_DATA_DIR/mailbox.db`, through a read-only connection,
+so it runs on a copy of an older database before the update (copy `mailbox.db` with
+its `-wal` and `-shm`, or use a `maintenance snapshot`; a copy without a `-wal` is
+opened as immutable). Names print with control characters escaped, cut at 120. On a database already
+updated it reads the stored projects and lists their joined spellings.
 """
 import os
 import sys
 import json
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 from mailbox.admission import Admission, AdmissionError
 from mailbox import docs as documents
 from mailbox import maintenance
+from mailbox import projects
 import sqlite3
 from mailbox.docs import DOCS_KEEP_DAYS
 from mailbox.service import SETTING_APPENDS_DISABLED, SETTING_CORRECTIONS, SETTING_DOCS
@@ -43,7 +56,35 @@ from mailbox.store import Store
 
 USAGE = ("usage: python3 -m mailbox.admin corrections on|off|status\n"
          "       python3 -m mailbox.admin appends on|off|status\n"
-         "       python3 -m mailbox.admin docs on|off|status")
+         "       python3 -m mailbox.admin docs on|off|status\n"
+         "       python3 -m mailbox.admin projects rehearse [--db PATH]")
+
+
+def projects_command(args):
+    """`projects rehearse [--db PATH]`: print what the update's project backfill would
+    do, reading a read-only connection (never `Store.open`, which migrates)."""
+    if args not in (["rehearse"],) and not (len(args) == 3 and args[:2] == ["rehearse", "--db"]):
+        print(USAGE, file=sys.stderr)
+        return 2
+    path = Path(args[2]) if len(args) == 3 else Path(os.environ.get("MAILBOX_DATA_DIR", "/data")) / "mailbox.db"
+    if not path.is_file():
+        print(f"No database at {path}", file=sys.stderr)
+        return 1
+    try:
+        # A copy made without its -wal file opens only as immutable (nothing to replay,
+        # and no -shm can be made beside it read-only).
+        wal = path.with_name(path.name + "-wal")
+        mode = "ro" if wal.exists() else "ro&immutable=1"
+        conn = sqlite3.connect(f"file:{quote(str(path))}?mode={mode}", uri=True)
+        try:
+            lines = projects.rehearse(conn)
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        print(f"Could not read {path} ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    print("\n".join(lines))
+    return 0
 
 
 def admission_command(args):
@@ -113,6 +154,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
     if args[:1] == ["admission"]:
         return admission_command(args[1:])
+    if args[:1] == ["projects"]:
+        return projects_command(args[1:])
     if len(args) != 2 or args[0] not in ("corrections", "appends", "docs") or args[1] not in ("on", "off", "status"):
         print(USAGE, file=sys.stderr)
         return 2

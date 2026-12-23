@@ -125,6 +125,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"No\",{\"label\":\"Yes\",\"text\":\"What else?\"}],\"prompt\":\"Anything else before it goes out?\"},\"steps\":[{\"do\":\"Read the schedule\",\"id\":\"s1\"},{\"do\":\"Pick how it rolls out\",\"id\":\"s2\",\"question\":{\"choices\":[\"All at once\",{\"label\":\"Mix\",\"text\":\"What should change?\"},\"Staff first\"],\"prompt\":\"How should it roll out?\"}}],\"title\":\"Roll out the new schedule\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -223,6 +229,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"No\",{\"label\":\"Yes\",\"text\":\"What else?\"}],\"prompt\":\"Anything else before it goes out?\"},\"steps\":[{\"do\":\"Read the schedule\",\"id\":\"s1\"},{\"do\":\"Pick how it rolls out\",\"id\":\"s2\",\"question\":{\"choices\":[\"All at once\",{\"label\":\"Mix\",\"text\":\"What should change?\"},\"Staff first\"],\"prompt\":\"How should it roll out?\"}}],\"title\":\"Roll out the new schedule\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -319,7 +331,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      },
      "events": [
       {
@@ -405,7 +423,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      },
      "events": [
       {
@@ -492,9 +516,16 @@
        "snoozeUntil": null,
        "projectId": "Example",
        "lane": "personal",
-       "completedAt": null
+       "completedAt": null,
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
+       }
       }
-     ]
+     ],
+     "projectsRevision": 1
     }
    }
   },
@@ -1175,6 +1206,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"No\",{\"label\":\"Yes\",\"text\":\"What else?\"}],\"prompt\":\"Anything else before it goes out?\"},\"steps\":[{\"do\":\"Read the schedule\",\"id\":\"s1\"},{\"do\":\"Pick how it rolls out\",\"id\":\"s2\",\"question\":{\"choices\":[\"All at once\",{\"label\":\"Mix\",\"text\":\"What should change?\"},\"Staff first\"],\"prompt\":\"How should it roll out?\"}}],\"title\":\"Roll out the new schedule\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1333,6 +1370,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"No\",{\"label\":\"Yes\",\"text\":\"What else?\"}],\"prompt\":\"Anything else before it goes out?\"},\"steps\":[{\"do\":\"Read the schedule\",\"id\":\"s1\"},{\"do\":\"Pick how it rolls out\",\"id\":\"s2\",\"question\":{\"choices\":[\"All at once\",{\"label\":\"Mix\",\"text\":\"What should change?\"},\"Staff first\"],\"prompt\":\"How should it roll out?\"}}],\"title\":\"Roll out the new schedule\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1415,7 +1458,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    }
@@ -1497,7 +1546,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    }
@@ -1649,7 +1704,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    }
@@ -1735,6 +1796,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -1812,6 +1879,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\"},{\"code\":\"deploy-key rotate\",\"do\":\"Rotate the key\",\"id\":\"s2\"}],\"title\":\"Rotate the deploy key\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [

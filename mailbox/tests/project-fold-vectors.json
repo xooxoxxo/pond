@@ -1,0 +1,346 @@
+{
+  "pond": "1.19.0",
+  "cases": [
+    {
+      "name": "key: capitalised",
+      "kind": "key",
+      "input": "Leasekey",
+      "key": "leasekey"
+    },
+    {
+      "name": "key: lower case",
+      "kind": "key",
+      "input": "leasekey",
+      "key": "leasekey"
+    },
+    {
+      "name": "key: space",
+      "kind": "key",
+      "input": "Fish Pond",
+      "key": "fish-pond"
+    },
+    {
+      "name": "key: hyphen",
+      "kind": "key",
+      "input": "fish-pond",
+      "key": "fish-pond"
+    },
+    {
+      "name": "key: underscore",
+      "kind": "key",
+      "input": "Fish_Pond",
+      "key": "fish-pond"
+    },
+    {
+      "name": "key: spaced en dash",
+      "kind": "key",
+      "input": "Fish – Pond",
+      "key": "fish-pond"
+    },
+    {
+      "name": "key: dashes at both ends",
+      "kind": "key",
+      "input": "--Fish--",
+      "key": "fish"
+    },
+    {
+      "name": "key: line break",
+      "kind": "key",
+      "input": "Fish\nPond",
+      "key": "fish-pond"
+    },
+    {
+      "name": "key: no-break space",
+      "kind": "key",
+      "input": "Fish Pond",
+      "key": "fish-pond"
+    },
+    {
+      "name": "key: full-width letters",
+      "kind": "key",
+      "input": "Ｆｉｓｈ",
+      "key": "fish"
+    },
+    {
+      "name": "key: sharp s",
+      "kind": "key",
+      "input": "Straße",
+      "key": "strasse"
+    },
+    {
+      "name": "key: capital sharp s",
+      "kind": "key",
+      "input": "ẞ",
+      "key": "ss"
+    },
+    {
+      "name": "key: Greek capitals",
+      "kind": "key",
+      "input": "ΟΔΟΣ",
+      "key": "οδοσ"
+    },
+    {
+      "name": "key: fi ligature",
+      "kind": "key",
+      "input": "ﬁsh",
+      "key": "fish"
+    },
+    {
+      "name": "key: single letter",
+      "kind": "key",
+      "input": "C",
+      "key": "c"
+    },
+    {
+      "name": "key: plus signs",
+      "kind": "key",
+      "input": "C++",
+      "key": "c++"
+    },
+    {
+      "name": "key: accent kept",
+      "kind": "key",
+      "input": "Café",
+      "key": "café"
+    },
+    {
+      "name": "key: slash kept",
+      "kind": "key",
+      "input": "a/b",
+      "key": "a/b"
+    },
+    {
+      "name": "key: spaced plus",
+      "kind": "key",
+      "input": "a + b",
+      "key": "a-+-b"
+    },
+    {
+      "name": "key: em dash and comma",
+      "kind": "key",
+      "input": "Acme — Site, Shop",
+      "key": "acme-site,-shop"
+    },
+    {
+      "name": "key: emoji",
+      "kind": "key",
+      "input": "🐟 Pond",
+      "key": "🐟-pond"
+    },
+    {
+      "name": "key: only a dash",
+      "kind": "key",
+      "input": "—",
+      "key": "—"
+    },
+    {
+      "name": "key: spaced dash only",
+      "kind": "key",
+      "input": "  —  ",
+      "key": "—"
+    },
+    {
+      "name": "key: empty",
+      "kind": "key",
+      "input": "",
+      "key": ""
+    },
+    {
+      "name": "key: file separator is not a separator",
+      "kind": "key",
+      "input": "a\u001cb",
+      "key": "a\u001cb"
+    },
+    {
+      "name": "slug: punctuation dropped",
+      "kind": "slug",
+      "input": "acme-site,-shop",
+      "slug": "acme-site-shop",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: accent dropped",
+      "kind": "slug",
+      "input": "café",
+      "slug": "cafe",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: plus signs dropped",
+      "kind": "slug",
+      "input": "c++",
+      "slug": "c",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: plain",
+      "kind": "slug",
+      "input": "strasse",
+      "slug": "strasse",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: cut back to a dash",
+      "kind": "slug",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bcd",
+      "slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: cut back to an early dash",
+      "kind": "slug",
+      "input": "abc-dddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "slug": "abc",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: cut with no dash",
+      "kind": "slug",
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "slug": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: two fish emoji",
+      "kind": "slug",
+      "input": "🐟🐟",
+      "slug": "project-cd5f49e7",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "slug: Japanese",
+      "kind": "slug",
+      "input": "日本",
+      "slug": "project-cf2abf0c",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: em dash suffix",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acme — Site, Shop",
+      "why": "prefix",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: colon suffix",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acme: Site",
+      "why": "prefix",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: slash suffix",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acme / Site",
+      "why": "prefix",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: hyphen suffix",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acme - Site",
+      "why": "prefix",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: longer word",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acmeco",
+      "why": null,
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: prefix too short",
+      "kind": "similar",
+      "a": "Ab",
+      "b": "Ab — Site",
+      "why": null,
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: accent",
+      "kind": "similar",
+      "a": "Café",
+      "b": "Cafe",
+      "why": "alike",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: too short to match",
+      "kind": "similar",
+      "a": "C",
+      "b": "C++",
+      "why": null,
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: space removed",
+      "kind": "similar",
+      "a": "Fish Pond",
+      "b": "Fishpond",
+      "why": "alike",
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: different names",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Fish Pond",
+      "why": null,
+      "clients": [
+        "pond"
+      ]
+    },
+    {
+      "name": "similar: information separators are not spaces",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acme\u001c-\u001cSite",
+      "why": null,
+      "clients": [
+        "pond"
+      ]
+    }
+  ]
+}

@@ -75,12 +75,15 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
     # Set by send_json, so the blanket 500 never writes a second response.
     _responded = False
     principal = None
+    # The projects as they stand, read once per request on first use (_projects).
+    _project_index = None
 
     # --- routing ---
 
     def do_GET(self) -> None:
         """GET /health, /version, /asks, /asks/{id}, /asks/{id}/docs/{sha256}, /events."""
         self._responded = False
+        self._project_index = None
         try:
             self._route_get()
         except Exception as exc:                       # noqa: BLE001 — see _fail
@@ -91,6 +94,7 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
         /asks/{id}/reply, /asks/{id}/reopen, /asks/{id}/answers, /asks/{id}/docs/release,
         /asks/{id}/ask-about, /notify."""
         self._responded = False
+        self._project_index = None
         try:
             self._route_post()
         except Exception as exc:                       # noqa: BLE001 — see _fail
@@ -437,10 +441,20 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
 
         return self._visible_item(wire)
 
+    def _projects(self):
+        """This request's projects.Index, built on first use under the store lock."""
+        if self._project_index is None:
+            self._project_index = self.server.service.store.project_index()
+        return self._project_index
+
     def _visible_item(self, wire):
         if self.agent_id:
             wire["payload"].pop("tg_chat_id", None)
             wire["payload"].pop("tg_message_id", None)
+        # The posted name goes in; the name shown now and its project come out.
+        idx, posted = self._projects(), wire.get("projectId")
+        wire["projectRef"] = idx.ref(wire["id"], posted)
+        wire["projectId"] = idx.shown(posted, wire["id"])
         return wire
 
     def _plain_wire(self, item) -> dict[str, Any]:
@@ -623,7 +637,8 @@ class MailboxHTTPHandler(BaseHTTPRequestHandler):
             return self.send_json({"error": "invalid query"}, 400)
 
         items = self.server.service.store.list_items(status=status, days=days, kind=kind, principal_id=self.agent_id)
-        return self.send_json({"items": [self._wire(i) for i in items]}, 200)
+        wired = [self._wire(i) for i in items]
+        return self.send_json({"items": wired, "projectsRevision": self._projects().revision}, 200)
 
     def do_get_ask(self, item_id: str) -> None:
         """GET /asks/{id} — fetch ask with events."""

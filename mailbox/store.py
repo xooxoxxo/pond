@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
 from mailbox import docs as _documents
-from mailbox import migrations
+from mailbox import migrations, projects
 from mailbox.instructable import MAX_DOC_BYTES
 
 
@@ -352,6 +352,10 @@ class Store:
             cols = [d[0] for d in cursor.description]
             return Item(**{cols[i]: row[i] for i in range(len(cols))})
 
+    def project_index(self) -> "projects.Index":
+        """The projects as they stand now, read once under the lock (one per request)."""
+        return projects.index(self.conn, lock=self._lock)
+
     # The kind filter of list_items: a bug has a bugs row, an ask has none.
     _KINDS = {
         None: "",
@@ -680,6 +684,7 @@ class Store:
                 if message_id:
                     self.conn.execute("INSERT OR IGNORE INTO tg_messages (message_id, item_id, rev) VALUES (?, ?, 1)",
                                       (int(message_id), item.id))
+                projects.ensure(self.conn, item.project_id, item.updated)
                 self.conn.commit()
             except BaseException:
                 self.conn.rollback()
@@ -719,6 +724,7 @@ class Store:
                     (item.id, signature, item.created, item.created, excerpt),
                 )
                 self._insert_event(item.id, "posted", "hook", None, item.created, None, None)
+                projects.ensure(self.conn, item.project_id, item.created)
                 self.conn.commit()
             except BaseException:
                 self.conn.rollback()

@@ -1,0 +1,398 @@
+"""Projects in the store (schema 9): the project a post names is made at post time.
+
+Every function takes the store's connection and runs inside the caller's
+transaction; none commits. The store's RLock already serialises writers, and the
+alias primary key is the second guard.
+"""
+import logging
+import sqlite3
+from collections.abc import Callable, Iterable, Mapping
+from contextlib import AbstractContextManager, nullcontext
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Optional
+
+from mailbox.project_keys import base_slug, name_key, shorten, similar
+
+logger = logging.getLogger("mailbox")
+
+REVISION_KEY = "projects_revision"
+
+
+def revision(conn: sqlite3.Connection) -> int:
+    """The projects revision: 0 until the first project is made."""
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (REVISION_KEY,)).fetchone()
+    return int(row[0]) if row else 0
+
+
+def bump(conn: sqlite3.Connection) -> int:
+    """Raise the projects revision by one and return it."""
+    value = revision(conn) + 1
+    conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (REVISION_KEY, str(value)))
+    return value
+
+
+def _free_id(key: str, taken: Callable[[str], bool]) -> str:
+    base = base_slug(key)
+    candidate, n = base, 1
+    while taken(candidate):
+        n += 1
+        candidate = f"{base}-{n}"
+    return candidate
+
+
+def allocate_id(conn: sqlite3.Connection, key: str) -> str:
+    """The base slug of a folded name, or the first of `-2`, `-3`… no project holds."""
+    return _free_id(key, lambda candidate: conn.execute(
+        "SELECT 1 FROM projects WHERE id = ?", (candidate,)).fetchone() is not None)
+
+
+def _insert(conn: sqlite3.Connection, project_id: str, key: str, name: str, first_name: str, now: str,
+            short_key: Optional[str] = None) -> None:
+    """A new project at revision 1 (`name` already shortened), and its alias; also
+    `short_key` (the shown name's fold, already checked free) when given. No bump, no commit."""
+    conn.execute(
+        """INSERT INTO projects (id, name, first_name, merged_into, revision, created, updated)
+           VALUES (?, ?, ?, NULL, 1, ?, ?)""",
+        (project_id, name, first_name, now, now),
+    )
+    conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (key, project_id))
+    if short_key is not None:
+        conn.execute("INSERT INTO project_aliases (alias_key, project_id) VALUES (?, ?)", (short_key, project_id))
+
+
+def _short_key(key: str, name: str) -> Optional[str]:
+    """The fold of the shown name `name` when it differs from `key` (a name of more than
+    one line, or one cut short), else None. That fold becomes an alias too when it is
+    free, so a later post of the shown name joins this project rather than making a
+    second one shown the same."""
+    short = name_key(name)
+    return short if short not in ("", key) else None
+
+
+def _alias(conn: sqlite3.Connection, key: str) -> Optional[str]:
+    row = conn.execute("SELECT project_id FROM project_aliases WHERE alias_key = ?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def ensure(conn: sqlite3.Connection, raw: Optional[str], now: str) -> Optional[str]:
+    """The id of the project `raw` names, made (with its alias) when no alias has its
+    folded name. None for None or a name that folds to nothing. No commit."""
+    if raw is None:
+        return None
+    key = name_key(raw)
+    if key == "":
+        return None
+    found = _alias(conn, key)
+    if found is not None:
+        return found
+    project_id = allocate_id(conn, key)
+    name = shorten(raw)
+    short_key = _short_key(key, name)
+    if short_key is not None and _alias(conn, short_key) is not None:
+        short_key = None  # taken: the two projects show up as a suggestion
+    conn.execute("SAVEPOINT project_ensure")
+    try:
+        _insert(conn, project_id, key, name, raw, now, short_key)
+    except sqlite3.IntegrityError:
+        conn.execute("ROLLBACK TO project_ensure")
+        conn.execute("RELEASE project_ensure")
+        found = _alias(conn, key)
+        if found is None:
+            # Only a clash on projects.id gets here, which the store lock prevents.
+            raise
+        return found
+    conn.execute("RELEASE project_ensure")
+    bump(conn)
+    return project_id
+
+
+@dataclass
+class Planned:
+    """A project the backfill would make: its folded name, id, shown name and
+    first_name, and every spelling with its count (the shown one first). `short_key`
+    is the shown name's fold when it differs from `key` and is free, else None."""
+    key: str
+    id: str
+    name: str
+    first_name: str
+    spellings: list[tuple[str, int]]
+    short_key: Optional[str] = None
+
+
+_OLDEST = datetime.min.replace(tzinfo=timezone.utc)
+
+
+def _when(created: Optional[str]) -> datetime:
+    """A row's created time as an aware datetime; an unreadable one sorts oldest
+    (logged, never fatal: the start goes on)."""
+    try:
+        value = datetime.fromisoformat(created or "")
+    except (TypeError, ValueError):
+        logger.warning("[mailbox] projects: a posted name has an unreadable time")
+        return _OLDEST
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def plan(rows: Iterable[tuple[Optional[str], str]], existing: Mapping[str, str], taken: set[str]) -> list[Planned]:
+    """The projects to make for (raw_name, created_iso) rows: one per folded name with
+    no alias in `existing`, oldest first, so the older name keeps the bare key. The
+    shown spelling has the most rows; on a tie, the one whose latest row is newest.
+    Ids are allocated against `taken` and against each other. A shown name's fold
+    (`short_key`) is free when no alias in `existing`, no planned project's folded name
+    and no older planned project's `short_key` has it. No database access."""
+    groups: dict[str, dict[str, list]] = {}  # key -> spelling -> [count, latest]
+    earliest: dict[str, datetime] = {}
+    for raw, created in rows:
+        if raw is None:
+            continue
+        key = name_key(raw)
+        if key == "" or key in existing:
+            continue
+        when = _when(created)
+        spelling = groups.setdefault(key, {}).setdefault(raw, [0, when])
+        spelling[0] += 1
+        spelling[1] = max(spelling[1], when)
+        earliest[key] = min(earliest.get(key, when), when)
+    used = set(taken)
+    claimed = set(existing) | set(groups)
+    planned = []
+    for key in sorted(groups, key=lambda k: (earliest[k], k)):
+        ranked = sorted(groups[key].items(), key=lambda item: (-item[1][0], -item[1][1].timestamp(), item[0]))
+        shown = ranked[0][0]
+        project_id = _free_id(key, used.__contains__)
+        used.add(project_id)
+        name = shorten(shown)
+        short_key = _short_key(key, name)
+        if short_key in claimed:
+            short_key = None  # taken: the two projects show up as a suggestion
+        elif short_key is not None:
+            claimed.add(short_key)
+        planned.append(Planned(key=key, id=project_id, name=name, first_name=shown,
+                               spellings=[(raw, stats[0]) for raw, stats in ranked], short_key=short_key))
+    return planned
+
+
+def _has_table(conn: sqlite3.Connection, name: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def gather_rows(conn: sqlite3.Connection) -> list[tuple[Optional[str], Optional[str]]]:
+    """Every posted name as (raw_name, created_iso): the asks' and, when the database
+    has a `posts` table (schema 8 on), the board posts' (their float times as ISO)."""
+    rows = list(conn.execute("SELECT project_id, created FROM items").fetchall())
+    if not _has_table(conn, "posts"):
+        return rows
+    for project, created_at in conn.execute("SELECT project, created_at FROM posts"):
+        try:
+            created = datetime.fromtimestamp(created_at, timezone.utc).isoformat(timespec="seconds")
+        except (TypeError, ValueError, OverflowError, OSError):
+            created = None
+        rows.append((project, created))
+    return rows
+
+
+def backfill(conn: sqlite3.Connection) -> int:
+    """Make the project for every name in items and posts that has no alias yet, and
+    bump the revision once if any was made. Runs inside the caller's transaction."""
+    rows = gather_rows(conn)
+    existing = dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall())
+    taken = {row[0] for row in conn.execute("SELECT id FROM projects")}
+    made = plan(rows, existing, taken)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for project in made:
+        _insert(conn, project.id, project.key, project.name, project.first_name, now, project.short_key)
+    if made:
+        bump(conn)
+        logger.info("[mailbox] migrate: made %d projects from posted names", len(made))
+    return len(made)
+
+
+PRINT_MAX = 120
+
+
+def printable(name: str) -> str:
+    """A stored name safe for a terminal: every character that is not printable
+    shown as its escape (`\\x1b`, `\\n`), cut at PRINT_MAX characters with "…".
+    Names posted before schema 9 were never checked, so they may hold anything."""
+    text = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in name)
+    return text if len(text) <= PRINT_MAX else text[:PRINT_MAX - 1] + "…"
+
+
+def rehearse(conn: sqlite3.Connection) -> list[str]:
+    """What the backfill would do, as the lines `admin projects rehearse` prints. Only
+    reads: on a schema 9 database the stored projects count too, and their joins are
+    the spellings posted under each one's aliases."""
+    rows = gather_rows(conn)
+    stored = _has_table(conn, "projects")
+    existing: dict[str, str] = {}
+    taken: set[str] = set()
+    shown: list[tuple[str, str]] = []  # (id, name) of every project after the update
+    joined: list[tuple[str, str, list[tuple[str, int]]]] = []
+    not_same: set[tuple[str, str]] = set()
+    if stored:
+        existing = dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall())
+        taken = {row[0] for row in conn.execute("SELECT id FROM projects")}
+        not_same = set(conn.execute("SELECT a, b FROM project_not_same").fetchall())
+        idx = index(conn)
+        shown = conn.execute("SELECT id, name FROM projects WHERE merged_into IS NULL ORDER BY id").fetchall()
+        counts: dict[str, dict[str, int]] = {}
+        for raw, _ in rows:
+            if raw is None or name_key(raw) not in existing:
+                continue
+            spelled = counts.setdefault(idx.project_id(raw), {})
+            spelled[raw] = spelled.get(raw, 0) + 1
+        for project_id in sorted(counts):
+            if len(counts[project_id]) > 1:
+                ranked = sorted(counts[project_id].items(), key=lambda item: (-item[1], item[0]))
+                joined.append((project_id, idx.shown(ranked[0][0]), ranked))
+    planned = plan(rows, existing, taken)
+    shown += [(project.id, project.name) for project in planned]
+    joined += [(p.id, p.name, p.spellings) for p in planned if len(p.spellings) > 1]
+    joined.sort(key=lambda entry: entry[0])
+    names = {raw for raw, _ in rows if raw is not None and name_key(raw) != ""}
+
+    def quoted(spellings: list[tuple[str, int]]) -> str:
+        return ", ".join(f'"{printable(raw)}" ({count})' for raw, count in spellings)
+
+    lines = [f"Names: {len(names)}. Projects after the update: {len(shown)}.", "Joined:"]
+    lines += [f'  {pid}: shown "{printable(name)}"; from {quoted(spellings)}' for pid, name, spellings in joined] or ["  none"]
+    lines.append("Shortened:")
+    lines += [f'  {p.id}: shown "{printable(p.name)}"' for p in sorted(planned, key=lambda p: p.id)
+              if p.name != p.first_name] or ["  none"]
+    lines.append("Suggested, never automatic:")
+    suggested = []
+    for i, (a_id, a) in enumerate(shown):
+        for b_id, b in shown[i + 1:]:
+            if tuple(sorted((a_id, b_id))) in not_same:
+                continue
+            reason = similar(a, b)
+            if reason is not None:
+                first, second = sorted((a, b), key=lambda name: (len(name), name))
+                suggested.append(f'  "{printable(first)}" and "{printable(second)}" ({reason})')
+    lines += sorted(suggested) or ["  none"]
+    return lines
+
+
+class Index:
+    """Every project, alias and moved ask, read once (`index(conn)`), to answer
+    which project an ask or a post is in now. Built per request; never cached
+    across a write."""
+
+    def __init__(self, rows: Iterable[tuple[str, str, str, Optional[str]]], aliases: Mapping[str, str],
+                 moved: Mapping[str, str], revision: int,
+                 spellings: Optional[Callable[[], Iterable[Optional[str]]]] = None):
+        self._projects = {pid: (name, first_name, merged_into) for pid, name, first_name, merged_into in rows}
+        self._aliases = dict(aliases)
+        self._moved = dict(moved)
+        self.revision = revision
+        self._spellings = spellings
+        self._names: Optional[dict[str, set[str]]] = None
+        self._warned = False
+        # A project's name now, folded: the board filter finds a renamed project by it.
+        self._by_name: dict[str, str] = {}
+        for pid, (name, _, _) in self._projects.items():
+            self._by_name.setdefault(name_key(name), pid)
+
+    def _root(self, project_id: str) -> str:
+        """Follow `merged_into` to the project that is not merged (a loop stops where it closes)."""
+        seen = {project_id}
+        while True:
+            merged_into = self._projects[project_id][2]
+            if merged_into is None or merged_into not in self._projects or merged_into in seen:
+                return project_id
+            seen.add(merged_into)
+            project_id = merged_into
+
+    def _home(self, posted: Optional[str], item_id: Optional[str]) -> Optional[str]:
+        """The project the ask is in before merges: its moved row, else its posted name's alias."""
+        if item_id is not None and self._moved.get(item_id) in self._projects:
+            return self._moved[item_id]
+        if posted is None:
+            return None
+        found = self._aliases.get(name_key(posted))
+        return found if found in self._projects else None
+
+    def _unknown(self, posted: Optional[str]) -> Optional[str]:
+        """The folded name of a posted name no alias knows (only mid-rollback), else None."""
+        if posted is None:
+            return None
+        key = name_key(posted)
+        if key == "":
+            return None
+        if not self._warned:
+            self._warned = True
+            logger.warning("[mailbox] projects: a posted name has no project; answering with it as posted")
+        return key
+
+    def ref(self, item_id: Optional[str], posted: Optional[str]) -> Optional[dict]:
+        """{"id", "name", "firstName", "home"} for an ask, or None when it names no project."""
+        home = self._home(posted, item_id)
+        if home is None:
+            key = self._unknown(posted)
+            if key is None:
+                return None
+            # The fallback id is the fold's base slug, which can equal a real project's id
+            # (posted "Café" when "Cafe" holds "cafe"). That happens only when an older
+            # Pond wrote the ask while this one ran, after the backfill. Acceptable: the
+            # ask still answers with its own posted name, and the next start's backfill
+            # gives the fold its own project and alias, so the overlap is short-lived.
+            return {"id": base_slug(key), "name": posted, "firstName": posted, "home": posted}
+        root = self._root(home)
+        name, first_name, _ = self._projects[root]
+        return {"id": root, "name": name, "firstName": first_name, "home": self._projects[home][1]}
+
+    def shown(self, posted: Optional[str], item_id: Optional[str] = None) -> Optional[str]:
+        """The name shown now: the root project's name, or the posted name when none is known."""
+        home = self._home(posted, item_id)
+        return posted if home is None else self._projects[self._root(home)][0]
+
+    def project_id(self, posted: Optional[str], item_id: Optional[str] = None) -> Optional[str]:
+        """The root project's id (the fallback slug for an unknown fold; None for no project)."""
+        home = self._home(posted, item_id)
+        if home is not None:
+            return self._root(home)
+        if posted is None or name_key(posted) == "":
+            return None
+        return base_slug(name_key(posted))  # may equal a real id; see the comment in `ref`
+
+    def known(self, text: Optional[str]) -> Optional[str]:
+        """The root id a filter names: a posted name's alias, else a project's name now. None if neither."""
+        home = self._home(text, None)
+        if home is not None:
+            return self._root(home)
+        if text is None:
+            return None
+        found = self._by_name.get(name_key(text))
+        return None if found is None else self._root(found)
+
+    def names_of(self, project_id: str) -> set[str]:
+        """Every spelling posted on the board whose root is `project_id` (read on first call)."""
+        if self._names is None:
+            self._names = {}
+            for raw in (self._spellings() if self._spellings else ()):
+                if raw is None:
+                    continue
+                home = self._home(raw, None)
+                if home is not None:
+                    self._names.setdefault(self._root(home), set()).add(raw)
+        return set(self._names.get(project_id, ()))
+
+
+def index(conn: sqlite3.Connection, lock: Optional[AbstractContextManager] = None) -> Index:
+    """An Index of every project, alias and moved ask. `names_of` reads the posted
+    board spellings from `conn` on first use, under `lock` when one is given (else
+    the caller must still hold the lock it built the index under)."""
+    def spellings() -> list[Optional[str]]:
+        with lock if lock is not None else nullcontext():
+            return [row[0] for row in conn.execute("SELECT DISTINCT project FROM posts")]
+
+    with lock if lock is not None else nullcontext():
+        return Index(
+            conn.execute("SELECT id, name, first_name, merged_into FROM projects").fetchall(),
+            dict(conn.execute("SELECT alias_key, project_id FROM project_aliases").fetchall()),
+            dict(conn.execute("SELECT item_id, project_id FROM ask_project").fetchall()),
+            revision(conn),
+            spellings=spellings,
+        )

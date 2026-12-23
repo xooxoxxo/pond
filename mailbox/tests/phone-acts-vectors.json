@@ -69,6 +69,12 @@
         "reason": "",
         "body": "{\"steps\":[{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"whenever\",\"v\":1}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       },
       {
@@ -163,9 +169,16 @@
         "reason": "",
         "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
         "acceptedRev": 1
+       },
+       "projectRef": {
+        "id": "example",
+        "name": "Example",
+        "firstName": "Example",
+        "home": "Example"
        }
       }
-     ]
+     ],
+     "projectsRevision": 1
     }
    },
    "outcome": "ok",
@@ -285,6 +298,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [
@@ -437,6 +456,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -567,6 +592,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -697,6 +728,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -835,6 +872,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -975,6 +1018,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1109,6 +1158,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1220,7 +1275,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    },
@@ -1331,7 +1392,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    },
@@ -1443,7 +1510,13 @@
       "snoozeUntil": null,
       "projectId": "Example",
       "lane": "personal",
-      "completedAt": null
+      "completedAt": null,
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
+      }
      }
     }
    },
@@ -1567,6 +1640,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1642,6 +1721,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"whenever\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -1759,6 +1844,12 @@
        "reason": "",
        "body": "{\"reply\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Did the deploy pass?\"},\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"do\":\"Pick the target\",\"id\":\"s2\",\"question\":{\"choices\":[\"Staging\",\"Production\"],\"prompt\":\"Which environment?\"}},{\"do\":\"Set the expiry\",\"id\":\"s3\",\"question\":{\"choices\":[\"Keep\",{\"label\":\"Change it\",\"text\":\"What should change?\"}],\"prompt\":\"Keep the expiry?\"}},{\"do\":\"Note the rotation time\",\"id\":\"s4\",\"question\":{\"choices\":[],\"prompt\":\"When did you rotate it?\"}}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The staging key is 90 days old.\"}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "events": [

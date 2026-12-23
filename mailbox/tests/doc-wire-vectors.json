@@ -112,6 +112,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Read the plan\",\"doc\":{\"bytes\":93,\"sha256\":\"89e032b48f654c6a542172e4396fbb6bd1cd37cfa66a5a59e987d0a3f398a4fd\"},\"file\":\"~/notes/plan.md\",\"id\":\"s1\"},{\"do\":\"Say whether it can ship\",\"id\":\"s2\",\"question\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Ship it?\"}}],\"title\":\"Review the release plan\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -306,6 +312,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Read the plan\",\"doc\":{\"bytes\":93,\"sha256\":\"89e032b48f654c6a542172e4396fbb6bd1cd37cfa66a5a59e987d0a3f398a4fd\"},\"file\":\"~/notes/plan.md\",\"id\":\"s1\"},{\"do\":\"Say whether it can ship\",\"id\":\"s2\",\"question\":{\"choices\":[\"Yes\",\"No\"],\"prompt\":\"Ship it?\"}}],\"title\":\"Review the release plan\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      }
     }
@@ -552,6 +564,12 @@
        "reason": "",
        "body": "{\"steps\":[{\"do\":\"Read the notes\",\"doc\":{\"bytes\":77,\"sha256\":\"aec9dacde4ea4958b2bf38914c0a77f15a61ff8df991f3a4cb402a59c764eb8c\"},\"file\":\"~/notes/handover.md\",\"id\":\"s1\"},{\"do\":\"Say when the handover is done\",\"id\":\"s2\"}],\"title\":\"Hand over the notes\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -682,6 +700,12 @@
        "reason": "Say where it is filed",
        "body": "{\"steps\":[{\"do\":\"Read the notes\",\"doc\":{\"bytes\":77,\"sha256\":\"aec9dacde4ea4958b2bf38914c0a77f15a61ff8df991f3a4cb402a59c764eb8c\"},\"file\":\"~/notes/handover.md\",\"id\":\"s1\"},{\"do\":\"Say when the handover is done and filed\",\"id\":\"s2\"}],\"title\":\"Hand over the notes\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "revision": {
@@ -846,6 +870,12 @@
        "reason": "Say where it is filed",
        "body": "{\"steps\":[{\"do\":\"Read the notes\",\"doc\":{\"bytes\":77,\"sha256\":\"aec9dacde4ea4958b2bf38914c0a77f15a61ff8df991f3a4cb402a59c764eb8c\"},\"file\":\"~/notes/handover.md\",\"id\":\"s1\"},{\"do\":\"Say when the handover is done and filed\",\"id\":\"s2\"}],\"title\":\"Hand over the notes\",\"urgency\":\"today\",\"v\":1}",
        "acceptedRev": 1
+      },
+      "projectRef": {
+       "id": "example",
+       "name": "Example",
+       "firstName": "Example",
+       "home": "Example"
       }
      },
      "deduped": true,

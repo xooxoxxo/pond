@@ -79,6 +79,12 @@
       "reason": "",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env staging\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 1
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -193,6 +199,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -349,6 +361,12 @@
       "reason": "Name the environment",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env staging\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]}],\"title\":\"Rotate the production deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The production key is 90 days old.\"}",
       "acceptedRev": 1
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -481,6 +499,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -645,6 +669,12 @@
       "reason": "Another reason",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -797,6 +827,12 @@
       "reason": "",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env staging\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 1
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -907,6 +943,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1063,6 +1105,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1219,6 +1267,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1371,6 +1425,12 @@
       "reason": "",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env staging\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 1
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1481,6 +1541,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1633,6 +1699,12 @@
       "reason": "",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env staging\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 1
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1743,6 +1815,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -1899,6 +1977,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2043,6 +2127,12 @@
       "reason": "",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env staging\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]}],\"title\":\"Rotate the staging deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 1
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2144,6 +2234,12 @@
       "reason": "Another fix",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2300,6 +2396,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2456,6 +2558,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"now\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2612,6 +2720,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2768,6 +2882,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [
@@ -2926,6 +3046,12 @@
       "reason": "A step was missing",
       "body": "{\"steps\":[{\"do\":\"Open the deploy settings page\",\"id\":\"s1\",\"where\":\"deploy.example.test\"},{\"code\":\"deploy-key rotate --env preview\",\"do\":\"Rotate the key\",\"id\":\"s2\"},{\"do\":\"Restart the services\",\"id\":\"s3\",\"substeps\":[{\"do\":\"Restart the web service\",\"id\":\"s3.1\"},{\"do\":\"Restart the worker\",\"id\":\"s3.2\"}]},{\"do\":\"Tell the team the key changed\",\"id\":\"r3-1\"}],\"title\":\"Rotate the preview deploy key\",\"urgency\":\"today\",\"v\":1,\"verify\":{\"code\":\"curl -sI https://deploy.example.test/health\",\"do\":\"The deploy passes\"},\"why\":\"The deploy key is 90 days old.\"}",
       "acceptedRev": 2
+     },
+     "projectRef": {
+      "id": "example",
+      "name": "Example",
+      "firstName": "Example",
+      "home": "Example"
      }
     },
     "events": [

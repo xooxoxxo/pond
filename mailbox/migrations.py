@@ -4,6 +4,8 @@ Schema 2 (Pond 1.2.0): the bugs table, one row per Hook bug. Schema 3 (Pond
 1.9.0): revision_meta, the kind of each revision from 1.9.0 on. Schema 4 (Pond
 1.10.0): docs and ask_docs, the checked copy of a Markdown document an ask carries.
 Schema 5 (Pond 1.11.0): owner_keys.last_used and the owner_revoke_requests table.
+Schema 9: projects, project_aliases, ask_project, project_log and project_not_same
+(migration_009_projects); a post makes the project it names.
 
 Hard rule: no column is ever added to `items` or `events`. Pond 1.0.0 and 1.1.0
 code build Item(**cols) and Event(**cols) from SELECT *, so an added column
@@ -13,18 +15,19 @@ it leaves a schema 2 database alone.
 
 Each schema's DDL runs once, gated by PRAGMA user_version. The backfill runs on
 every open: an ask that older code posted during a rollback window gets its
-revision 1 and its Telegram message row the next time this code starts.
+revision 1, its Telegram message row and its project the next time this code starts.
 """
 import json
 import logging
 import sqlite3
 
-from mailbox import migration_006_admission, migration_007_mac_bridge, migration_008_board
+from mailbox import migration_006_admission, migration_007_mac_bridge, migration_008_board, migration_009_projects
+from mailbox import projects
 from mailbox.revisions import assign_ids, canonical, revision_hash
 
 logger = logging.getLogger("mailbox")
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 _DDL_1 = (
     """CREATE TABLE IF NOT EXISTS revisions (item_id TEXT NOT NULL REFERENCES items(id), rev INTEGER NOT NULL,
@@ -94,7 +97,8 @@ _DDL_5 = (
 
 # (version, its DDL), in order: a database at user_version N runs every step above N.
 _STEPS = ((1, _DDL_1), (2, _DDL_2), (3, _DDL_3), (4, _DDL_4), (5, _DDL_5), (6, migration_006_admission.DDL),
-          (7, migration_007_mac_bridge.DDL), (8, migration_008_board.DDL))
+          (7, migration_007_mac_bridge.DDL), (8, migration_008_board.DDL),
+          (9, migration_009_projects.DDL))
 
 
 def migrate(conn: sqlite3.Connection, *, fresh: bool = False) -> None:
@@ -127,7 +131,8 @@ def migrate(conn: sqlite3.Connection, *, fresh: bool = False) -> None:
 def _backfill(conn: sqlite3.Connection) -> None:
     """Revision 1 for every instructable ask without one, and a tg_messages row
     (rev 1) for every message id an ask's payload names. INSERT OR IGNORE, so a
-    second run changes nothing."""
+    second run changes nothing. Then projects.backfill: a project for every posted
+    name without an alias."""
     try:
         conn.execute("BEGIN IMMEDIATE")
         rows = conn.execute(
@@ -158,6 +163,15 @@ def _backfill(conn: sqlite3.Connection) -> None:
             if isinstance(message_id, int) and not isinstance(message_id, bool):
                 conn.execute("INSERT OR IGNORE INTO tg_messages (message_id, item_id, rev) VALUES (?, ?, 1)",
                              (message_id, item_id))
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    # A project for every name posted before schema 9, or by an older Pond since.
+    # Its own transaction; a failure stops the start (Store.open raises).
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        projects.backfill(conn)
         conn.commit()
     except BaseException:
         conn.rollback()
