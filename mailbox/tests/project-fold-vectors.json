@@ -331,6 +331,16 @@
       "clients": [
         "pond"
       ]
+    },
+    {
+      "name": "similar: information separators are not spaces",
+      "kind": "similar",
+      "a": "Acme",
+      "b": "Acme\u001c-\u001cSite",
+      "why": null,
+      "clients": [
+        "pond"
+      ]
     }
   ]
 }

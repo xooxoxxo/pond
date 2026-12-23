@@ -19,6 +19,18 @@ def test_base_slug(key, slug):
     assert base_slug(key) == slug
 
 
+SLUG_CASES = [case for case in gen_project_vectors.cases()["cases"] if case["kind"] == "slug"]
+
+
+def test_the_vectors_include_the_hashed_slugs():
+    assert {case["input"] for case in SLUG_CASES} >= {"\U0001f41f\U0001f41f", "\u65e5\u672c"}
+
+
+@pytest.mark.parametrize("case", SLUG_CASES, ids=lambda case: case["name"])
+def test_every_slug_vector(case):
+    assert base_slug(case["input"]) == case["slug"]
+
+
 def test_base_slug_with_nothing_left_hashes_the_key():
     assert base_slug("\U0001f41f\U0001f41f") == "project-" + hashlib.sha256("\U0001f41f\U0001f41f".encode()).hexdigest()[:8]
     assert base_slug("\u65e5\u672c").startswith("project-") and len(base_slug("\u65e5\u672c")) == 16
@@ -55,6 +67,7 @@ def test_the_tables_hold_the_planned_cases():
         ("Acme", "Acme \u2014 Site, Shop", "prefix"), ("Acme", "Acme: Site", "prefix"), ("Acme", "Acme / Site", "prefix"),
         ("Acme", "Acme - Site", "prefix"), ("Acme", "Acmeco", None), ("Ab", "Ab \u2014 Site", None),
         ("Caf\u00e9", "Cafe", "alike"), ("C", "C++", None), ("Fish Pond", "Fishpond", "alike"), ("Acme", "Fish Pond", None),
+        ("Acme", "Acme\x1c-\x1cSite", None),
     ]
 
 
@@ -64,4 +77,5 @@ def test_case_names_are_unique():
 
 
 def test_vectors_file_is_generated():
-    assert json.loads(Path(__file__).with_name("project-fold-vectors.json").read_text()) == gen_project_vectors.cases()
+    on_disk = Path(__file__).with_name("project-fold-vectors.json").read_text(encoding="utf-8")
+    assert on_disk == json.dumps(gen_project_vectors.cases(), ensure_ascii=False, indent=2) + "\n"

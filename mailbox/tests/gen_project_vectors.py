@@ -66,6 +66,7 @@ SIMILAR = [
     ("too short to match", "C", "C++", None),
     ("space removed", "Fish Pond", "Fishpond", "alike"),
     ("different names", "Acme", "Fish Pond", None),
+    ("information separators are not spaces", "Acme", "Acme\x1c-\x1cSite", None),
 ]
 
 

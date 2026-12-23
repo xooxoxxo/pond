@@ -24,7 +24,13 @@ SLUG_LENGTH = 40
 SHOWN_LENGTH = 60
 SUGGEST_MIN = 3
 
-_SUFFIX = re.compile(r"^\s+[\u2010-\u2015\u2212-]\s+\S|^\s*[:/]\s*\S")
+_WHITE = "".join(sorted(SEPARATORS - {"_"}))
+_WS = "[" + re.escape(_WHITE) + "]"
+_NOT_WS = "[^" + re.escape(_WHITE) + "]"
+# Not `\s`: Python's also matches U+001C–U+001F, which are not White_Space.
+_SUFFIX = re.compile(
+    f"^{_WS}+[\u2010-\u2015\u2212-]{_WS}+{_NOT_WS}|^{_WS}*[:/]{_WS}*{_NOT_WS}"
+)
 
 
 def _separates(char):
@@ -68,7 +74,7 @@ def skeleton(name: str) -> str:
 
 
 def similar(a: str, b: str) -> Optional[str]:
-    fa, fb = _fold(a.strip()), _fold(b.strip())
+    fa, fb = _fold(a.strip(_WHITE)), _fold(b.strip(_WHITE))
     short = a
     if len(fb) < len(fa):
         fa, fb, short = fb, fa, b
