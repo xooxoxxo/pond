@@ -322,7 +322,7 @@ def test_version_reports_service_version_and_protocol(server):
     status, data = call(base_url, "/version", token=token)
     from mailbox import FEATURES
     assert status == 200
-    assert data == {"service": "pond", "version": "1.18.0", "protocol": 5, "features": list(FEATURES)}
+    assert data == {"service": "pond", "version": "1.19.0", "protocol": 5, "features": list(FEATURES)}
 
 
 def test_version_lists_features(server):
@@ -356,10 +356,10 @@ def test_the_version_is_strict_semver_with_a_changelog_entry():
 
 def test_version_150_retains_140_compatibility():
     """Pond 1.4.0 adds choice objects and 8000-character owner text without breaking a
-    1.3.0 client: the version is 1.18.0, the protocol integer stays 5 and the schema
+    1.3.0 client: the version is 1.19.0, the protocol integer stays 5 and the schema
     is 9 (schema 9 added projects; 1.4.0 itself needed no migration)."""
     from mailbox import PROTOCOL, VERSION, migrations
-    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.18.0", 5, 9)
+    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.19.0", 5, 9)
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     section = changelog.split("\n## 1.4.0\n", 1)[1].split("\n## ", 1)[0]
     for needle in ("Backwards compatible", "`protocol` stays 5", "8000", "text: too long", "note: too long",
@@ -368,7 +368,7 @@ def test_version_150_retains_140_compatibility():
                    "labels only", "The agent client", "relay status <id> --json", "No migration"):
         assert needle in section, needle
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert '"version": "1.18.0"' in readme and "X-Hook-Protocol: 6" in readme and '{"label"' in readme
+    assert '"version": "1.19.0"' in readme and "X-Hook-Protocol: 6" in readme and '{"label"' in readme
 
 
 def test_1_3_0_is_still_described():
@@ -2577,7 +2577,7 @@ class TestHook012OnPond130:
         matches and the protocol integer stays 5."""
         from mailbox import FEATURES
         _, base_url, token = server
-        assert call(base_url, "/version", token=token)[1] == {"service": "pond", "version": "1.18.0", "protocol": 5, "features": list(FEATURES)}
+        assert call(base_url, "/version", token=token)[1] == {"service": "pond", "version": "1.19.0", "protocol": 5, "features": list(FEATURES)}
 
 
 # --- choice objects and clients before protocol 6 (Pond 1.4.0) ----------------------
@@ -3080,13 +3080,34 @@ def test_1_14_0_is_still_described():
         assert needle in readme, needle
 
 
+def test_1_19_0_projects_are_described():
+    """1.19.0 releases project names (#16, #17): one project for the names that differ only in
+    case or separators, the owner's rename, merge, undo and move, `projectRef`, `projectsRevision`
+    and the `moved` event, behind the `projects` feature. Protocol 5, schema 9. 1.18.0 was never
+    published on its own, so the section says an update from 1.17.0 brings 1.18.0 too."""
+    from mailbox import FEATURES, PROTOCOL, VERSION, migrations
+    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.19.0", 5, 9)
+    assert FEATURES[-1] == "projects"
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    flat = " ".join(changelog.split("\n## 1.19.0\n", 1)[1].split("\n## ", 1)[0].split())
+    for needle in ("`protocol` stays 5", "Schema 9", "projects rehearse", "`projectId`", "`projectRef`",
+                   "`projectsRevision`", "`GET /projects`", "`PATCH /projects/{id}`", "`POST /projects/{id}/merge`",
+                   "`POST /projects/{id}/unmerge`", "`POST /asks/{id}/move`", "`moved`", "`projects`",
+                   "never automatic", "From 1.17.0", "1.18.0"):
+        assert needle in flat, needle
+    readme = " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").split())
+    for needle in ('"version": "1.19.0"', "scripts/verify-image.sh 1.19.0", "release.yml@refs/tags/v1.19.0",
+                   "projects rehearse"):
+        assert needle in readme, needle
+
+
 def test_1_17_0_mac_adoption_contract_is_still_documented():
     """1.17.0 lets an upgraded Pond adopt the owner's existing Mac under its approved owner
     key (#12): an operator arms the migration over SSH, the Mac adopts its key through
     /admission/migrate, and finalizing retires the shared bearer. Protocol 5, one migration
     (schema 7), no new dependency; `macMigration` is listed only while a migration is armed."""
     from mailbox import FEATURES, PROTOCOL, VERSION, migrations
-    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.18.0", 5, 9)
+    assert (VERSION, PROTOCOL, migrations.SCHEMA_VERSION) == ("1.19.0", 5, 9)
     assert _next_feature("longAnswers") == "projects" and "macMigration" not in FEATURES
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     flat = " ".join(changelog.split("\n## 1.17.0\n", 1)[1].split("\n## ", 1)[0].split())
@@ -3096,7 +3117,7 @@ def test_1_17_0_mac_adoption_contract_is_still_documented():
                    "admission reselect OLD_ID NEW_ID", "name 1.17.0"):
         assert needle in flat, needle
     readme = " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").split())
-    for needle in ('"version": "1.18.0"', "scripts/verify-image.sh 1.17.0", "release.yml@refs/tags/v1.17.0",
+    for needle in ('"version": "1.19.0"', "scripts/verify-image.sh 1.19.0", "release.yml@refs/tags/v1.19.0",
                    "Adopt the existing Mac on an upgraded Pond"):
         assert needle in readme, needle
 
@@ -3178,7 +3199,7 @@ def test_1_12_0_is_still_described():
         assert needle in flat, needle
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     flat_readme = " ".join(readme.split())
-    assert '"version": "1.18.0"' in readme
+    assert '"version": "1.19.0"' in readme
     assert "268,435,456 bytes" in flat_readme and "`409 {\"error\": \"document store full\"}`" in flat_readme
     assert "no total cap" not in flat_readme
     # Said once and true: normally no Telegram message; a lost race edits the one sent.

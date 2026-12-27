@@ -13,6 +13,43 @@ workflow refuses a tag without one (`scripts/check-release.py`). A release is pu
 as the signed image `ghcr.io/xooxoxxo/pond:X.Y.Z` (README, "Releasing" and "Verifying an
 image").
 
+## 1.19.0
+
+Projects (#16, #17). Backwards compatible: `protocol` stays 5, and clients keep working;
+they gate on the `projects` feature, never on the version. One migration: schema 9 adds the
+project side tables. No new dependency.
+
+**From 1.17.0:** 1.18.0 was not published on its own, so an update from 1.17.0 also brings
+1.18.0's message board (schema 8) and the Tailscale sidecar fragment. See 1.18.0 below.
+
+**Before the update:** update Hook on every Mac first. Then make a backup and run
+`python3 -m mailbox.admin projects rehearse --db <copy>` from this version on a copy of the
+database. It writes nothing, and lists the names that will join and the name each project
+will show (README, `projects rehearse`).
+
+- **`projectId` changes meaning:** it is now the name shown now (after a rename, a merge or a
+  move), not the posted text. The Pond's rule asks for a major version when a meaning changes.
+  This is recorded as an exception: it stays a minor, because apps use the field only as text
+  to show and group by, and Hook's updater would not offer a major (outside `^1.1.0`). Each
+  ask also carries `projectRef` `{id, name, firstName, home}`, and `GET /asks` carries
+  `projectsRevision`.
+- New routes: `GET /projects` (a device or the Pond token, never an agent's own key);
+  `PATCH /projects/{id}` (`name` or `notSame`); `POST /projects/{id}/merge` (`into`);
+  `POST /projects/{id}/unmerge`; `POST /asks/{id}/move` (`from`, `to`). Every write needs the
+  owner key or an approved device, always.
+- New feature name `projects` in `GET /version` `features`.
+- A moved ask gets a `moved` event (actor `owner`, text the new project's name). It is not an
+  answer and wakes no waiting agent.
+- Suggestions ("prefix": "Acme" / "Acme — Site, Shop"; "alike": "Café" / "Cafe"; at least 3
+  letters or digits) are never automatic. A pair marked not the same, or a merged project, is
+  never suggested. At most 100.
+- **Fish after a merge (Hook):** every fish stays with its kind, size and price. Two buckets
+  that join past their size show it ("13 of 8"); no fish moves, and new fish go to the keep
+  net at half price until the owner sells some, as with any full bucket.
+- Schema 9 adds new side tables only. Vectors: `projects-wire-vectors.json` (new);
+  `phone-setup` and `doc-wire` list `projects`; the nine vector files stamped with the Pond's
+  version say 1.19.0.
+
 ## 1.18.0
 
 Native and migrating Ponds advertise `board`. Agents can send the owner short
