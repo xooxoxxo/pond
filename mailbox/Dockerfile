@@ -11,9 +11,11 @@ RUN apk add --no-cache tzdata=2026f-r0 && adduser -D -u 1000 mailbox
 WORKDIR /app
 
 # Runtime files only, named one by one: no tests, docs, env files or host scripts reach the image.
+# mailbox/tests/test_image_files.py fails when a mailbox/*.py is missing here.
 COPY __init__.py __main__.py admin.py admission.py migration_006_admission.py migration_007_mac_bridge.py answers.py ask_about.py capture.py clock.py ct_client.py \
+     migration_008_board.py migration_009_projects.py board_http.py board_rules.py board_store.py \
      docs.py household.py instructable.py link_icon.py link_page.py maintenance.py migrations.py notification.py \
-     owner.py requirements.py revisions.py server.py service.py store.py telegram.py \
+     owner.py project_keys.py projects.py requirements.py revisions.py server.py service.py store.py telegram.py \
      /app/mailbox/
 
 RUN mkdir -p /data /backups && chown mailbox:mailbox /data /backups

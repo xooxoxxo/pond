@@ -5,7 +5,7 @@
 #
 #   scripts/test-image.sh <local image> <amd64|arm64> <version>
 #
-# Runs the image with --rm, no network and a placeholder Telegram token (the HTTP API
+# Runs the image with no network and a placeholder Telegram token (the HTTP API
 # answers while Telegram polling fails; the token never leaves the container), then
 # removes the container and the saved archive.
 set -euo pipefail
@@ -21,15 +21,26 @@ tmp="$(mktemp -d)"
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
 trap cleanup EXIT
 
-docker run -d --rm --name "$name" --platform "linux/$arch" --network none \
+# No --rm: a container that stops at start keeps its log for the message below, and the
+# EXIT trap removes it either way.
+docker run -d --name "$name" --platform "linux/$arch" --network none \
   -e TELEGRAM_BOT_TOKEN=0:release-check -e MAILBOX_OWNER_ID=1 "$img" >/dev/null
 
 # Wait for HTTP before minting the single-use test invite. The probe runs inside
 # this disposable container and prints only the authenticated version response.
+serving=""
 for _ in $(seq 1 60); do
-  if docker exec "$name" python3 -c 'import socket; socket.create_connection(("127.0.0.1",8790),1).close()' 2>/dev/null; then break; fi
+  [[ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" == true ]] || break
+  if docker exec "$name" python3 -c 'import socket; socket.create_connection(("127.0.0.1",8790),1).close()' 2>/dev/null; then
+    serving=1; break
+  fi
   sleep 2
 done
+if [[ -z "$serving" ]]; then
+  echo "test-image: linux/$arch container stopped or never served HTTP; its log:" >&2
+  { docker logs "$name" 2>&1 | tail -n 40 >&2; } || true
+  exit 1
+fi
 body="$(docker exec -i -e MAILBOX_PUBLIC_ORIGIN=https://pond.example "$name" python3 - <<'PYTHON'
 import hashlib
 import json
